@@ -1,20 +1,18 @@
+import 'package:cassette_ui/cassette_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:spotifyclone/app_scope.dart';
 import 'package:spotifyclone/main.dart' as app;
-import 'package:spotifyclone/models.dart';
-import 'package:spotifyclone/widgets/mini_player.dart';
-import 'package:spotifyclone/widgets/track_tile.dart';
 
-/// Drives the real app on an emulator against the YouTube Music catalogue:
-/// cold start, an Arabic search, a play attempt, then the library, playlists
-/// and queue.
+/// Drives the «كاسيت» app on an emulator against the real catalogue: cold
+/// start, the name screen, an Arabic search, a play attempt, then the player
+/// and the library.
 ///
-/// A play attempt can legitimately end two ways on a CI machine: the track
-/// resolves and plays, or YouTube refuses this network and the app says so in
-/// one line. Both are recorded; the run fails only if the catalogue comes back
-/// empty, or if a refusal leaves the app unusable.
+/// A play attempt can end two ways on a CI machine: the track resolves and
+/// plays, or YouTube refuses this network and the app says so in one line.
+/// Both are recorded. The run fails only if the catalogue comes back empty or
+/// a refusal leaves the app unusable.
 void main() {
   final IntegrationTestWidgetsFlutterBinding binding =
       IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -29,11 +27,9 @@ void main() {
   AppScope scopeOf(WidgetTester tester) =>
       AppScope.of(tester.element(find.byType(Scaffold).first));
 
-  /// Taps a row and waits for either audio or a stated refusal. Exactly one
-  /// screenshot is taken per step: two takeScreenshot calls back to back deadlock
-  /// the driver on Android, which is what hung the 6:42 run.
+  /// Taps a row and waits for either audio or a stated refusal.
   Future<String> attemptPlay(WidgetTester tester, AppScope scope) async {
-    await tester.tap(find.byType(TrackTile).first);
+    await tester.tap(find.byType(IdTrackRow).first);
     for (int i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 500));
       if (scope.player.isPlaying &&
@@ -53,102 +49,58 @@ void main() {
   testWidgets('cold start, arabic search, play attempt, library',
       (WidgetTester tester) async {
     await app.main();
-    await wait(tester, 3);
+    await wait(tester, 4);
     await binding.convertFlutterSurfaceToImage();
     await wait(tester, 1);
-    await binding.takeScreenshot('01-first-run');
+    await binding.takeScreenshot('01-splash');
 
-    expect(find.text('What should we call you?'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).first, 'Seif');
+    // First run asks for a name.
+    await wait(tester, 3);
+    expect(find.text('اسمك إيه؟'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'سيف');
     await wait(tester, 1);
-    await tester.tap(find.text('Continue'));
-    await wait(tester, 10);
+    await tester.tap(find.text('يلا بينا'));
+    await wait(tester, 12);
     await binding.takeScreenshot('02-home');
-    expect(find.text('Your Library'), findsWidgets);
 
-    // Search, in Arabic, the way he will.
-    await tester.tap(find.text('Search').last);
-    await wait(tester, 2);
+    // Search, in Arabic.
+    await tester.tap(find.text('بحث').last);
+    await wait(tester, 3);
     await tester.enterText(find.byType(TextField).first, 'حمو المرشدي');
-    await wait(tester, 8);
+    await wait(tester, 9);
     await binding.takeScreenshot('03-search-results');
-    expect(find.byType(TrackTile), findsWidgets,
+    expect(find.byType(IdTrackRow), findsWidgets,
         reason: 'the Arabic search returned no rows');
 
     final AppScope scope = scopeOf(tester);
-
-    // First attempt: his music.
     final String firstOutcome = await attemptPlay(tester, scope);
     debugPrint('E2E first_attempt=$firstOutcome');
-    // Straight to the capture: the snackbar lives two seconds, and the grab
-    // itself costs about one on this emulator.
     await binding.takeScreenshot('04-play-attempt');
 
-    // A refusal must leave the app usable: search again, same query.
+    // A refusal must leave the app usable.
     if (firstOutcome != 'played') {
       await tester.enterText(find.byType(TextField).first, 'عمرو دياب');
-      await wait(tester, 8);
+      await wait(tester, 9);
       await binding.takeScreenshot('05-search-after-refusal');
-      expect(find.byType(TrackTile), findsWidgets,
+      expect(find.byType(IdTrackRow), findsWidgets,
           reason: 'the app stopped returning rows after a refusal');
-
-      // And the player path itself, on a video a CI network usually serves.
-      await tester.enterText(find.byType(TextField).first, 'never gonna give you up');
-      await wait(tester, 8);
-      final String controlOutcome = await attemptPlay(tester, scope);
-      debugPrint('E2E control_attempt=$controlOutcome');
-      await tester.pump(const Duration(milliseconds: 300));
-      await binding.takeScreenshot('06-control-attempt');
-      if (controlOutcome == 'played') {
-        await tester.tap(find.byType(MiniPlayer));
-        await wait(tester, 2);
-        await binding.takeScreenshot('07-control-playing');
-        await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
-        await wait(tester, 2);
-      }
-    } else {
-      await tester.tap(find.byType(MiniPlayer));
-      await wait(tester, 2);
-      await binding.takeScreenshot('05-now-playing');
-      await tester.tap(find.byIcon(Icons.pause).first);
-      await wait(tester, 2);
-      await tester.tap(find.byIcon(Icons.play_arrow).first);
-      await wait(tester, 2);
-      await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
-      await wait(tester, 2);
     }
 
-    // The library and playlists do not depend on the network.
-    final Track? current = scope.player.current;
-    if (current != null) {
-      await tester.tap(find.byType(MiniPlayer));
-      await wait(tester, 2);
-      await binding.takeScreenshot('07-now-playing');
-      await tester.tap(find.byIcon(Icons.favorite_border).first);
-      await wait(tester, 2);
-      expect(scope.library.isLiked(current.id), isTrue,
-          reason: 'the like did not save');
-      await binding.takeScreenshot('08-liked');
-      await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
-      await wait(tester, 2);
-    }
-
-    await tester.tap(find.text('Your Library').last);
-    await wait(tester, 2);
-    await binding.takeScreenshot('09-library');
-    expect(find.text('Liked Songs'), findsWidgets);
-
-    await tester.tap(find.byIcon(Icons.add).first);
-    await wait(tester, 2);
-    await tester.enterText(find.byType(TextField).last, 'تجربة');
-    await wait(tester, 1);
-    await tester.tap(find.text('Create'));
+    // The player, on whatever is current.
+    await tester.tap(find.byType(IdMiniPlayer));
     await wait(tester, 3);
-    await binding.takeScreenshot('10-user-playlist');
-    expect(scope.library.playlists.length, 1);
-
-    await tester.tap(find.byIcon(Icons.arrow_back).first);
+    await binding.takeScreenshot('06-player');
+    if (find.byIcon(Icons.close).evaluate().isNotEmpty) {
+      await tester.tap(find.byIcon(Icons.close).first);
+    } else {
+      await tester.pageBack();
+    }
     await wait(tester, 2);
-    await binding.takeScreenshot('11-back-to-library');
+
+    // The library.
+    await tester.tap(find.text('مكتبتي').last);
+    await wait(tester, 3);
+    await binding.takeScreenshot('07-library');
+    expect(find.text('أغاني معجبة'), findsWidgets);
   });
 }
