@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:cassette_ui/cassette_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -137,36 +135,23 @@ void main() {
     await binding.takeScreenshot('10-stats');
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await wait(tester, 2);
-    final offline = scope.offline;
-    expect(offline, isNotNull);
-    // Synthetic WAV data only: exercising the local file store and real decoder
-    // must not depend on an account or on the remote catalogue.
-    final ByteData wav = ByteData(44 + 8000 * 8 * 2);
-    final Uint8List bytes = wav.buffer.asUint8List();
-    void text(int offset, String value) =>
-        bytes.setRange(offset, offset + value.length, value.codeUnits);
-    text(0, 'RIFF');
-    wav.setUint32(4, bytes.length - 8, Endian.little);
-    text(8, 'WAVEfmt ');
-    wav.setUint32(16, 16, Endian.little);
-    wav.setUint16(20, 1, Endian.little);
-    wav.setUint16(22, 1, Endian.little);
-    wav.setUint32(24, 8000, Endian.little);
-    wav.setUint32(28, 16000, Endian.little);
-    wav.setUint16(32, 2, Endian.little);
-    wav.setUint16(34, 16, Endian.little);
-    text(36, 'data');
-    wav.setUint32(40, bytes.length - 44, Endian.little);
-    await offline!
-        .importAudio('تجربة محلية.wav', Stream<List<int>>.value(bytes));
-    await tester.ensureVisible(find.text('مكتبتي المحلية'));
-    await tester.tap(find.text('مكتبتي المحلية'));
+    expect(find.text('مكتبتي المحلية'), findsNothing);
+    expect(find.text('التنزيلات'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('cassette-create-playlist')));
     await wait(tester, 2);
-    await tester.tap(find.text('تجربة محلية'));
-    await wait(tester, 3);
-    expect(scope.player.current?.id, isNegative);
-    expect(
-        scope.player.position, greaterThan(const Duration(milliseconds: 500)));
-    await binding.takeScreenshot('11-local-audio');
+    await tester.enterText(find.byType(TextField).last, 'قائمة التجربة');
+    await tester.tap(find.text('تم').last);
+    await wait(tester, 2);
+    expect(scope.library.playlists.single.name, 'قائمة التجربة');
+    await tester.tap(find.text('قائمة التجربة').first);
+    await wait(tester, 2);
+    expect(find.text('القائمة فاضية'), findsOneWidget);
+    await binding.takeScreenshot('11-user-playlist');
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await wait(tester, 2);
+    await tester.tap(find.text('أغاني معجبة').first);
+    await wait(tester, 2);
+    expect(find.text('لسه مفيش أغاني معجبة'), findsOneWidget);
+    await binding.takeScreenshot('12-liked');
   });
 }

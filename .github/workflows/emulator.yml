@@ -9,7 +9,7 @@ on:
 
 env:
   APP_REPO: noorapp50-sudo/spotify-clone
-  APP_SHA: 3937d75a95a27e1b5e652b6cbcb44f8f8495f83f
+  APP_SHA: 7dbeb35306c7b2644a7e804c5d395dcbb4957a94
 
 jobs:
   emulator:
@@ -64,7 +64,7 @@ jobs:
 
             # The binary is built here, from the pinned source, so verification
             # never depends on a published release.
-            ( cd app && flutter pub get && flutter build apk --release --dart-define=CASSETTE_LOCAL_AUDIO=true )
+            ( cd app && flutter pub get && flutter build apk --release )
             cp app/build/app/outputs/flutter-apk/app-release.apk /tmp/release.apk
             sha256sum /tmp/release.apk | tee shots/release.txt
             echo "SOURCE_SHA ${APP_SHA}" | tee -a shots/release.txt
@@ -97,7 +97,7 @@ jobs:
 
             # Driven flow, built from the same pinned source.
             set +e
-            ( cd app && flutter pub get && flutter drive --dart-define=CASSETTE_LOCAL_AUDIO=true --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d emulator-5554 )
+            ( cd app && flutter pub get && flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d emulator-5554 )
             DRIVE_EXIT=$?
             set -e
             adb logcat -d -t 4000 > shots/drive-logcat.txt || true
