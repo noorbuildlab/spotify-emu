@@ -78,12 +78,9 @@ class _EmbedProbeState extends State<EmbedProbe> {
         onPageFinished: (String url) {
           setState(() => _status = 'ready');
           probeHandler.play();
-          _startPolling();
         },
       ))
-      ..loadRequest(Uri.parse(
-          'https://www.youtube.com/embed/${widget.videoId}'
-          '?autoplay=1&playsinline=1&rel=0&modestbranding=1'));
+      ..loadHtmlString(_page(widget.videoId), baseUrl: 'https://cassette.app/');
 
     _allowAutoplay();
     probeHandler.mediaItem.add(const MediaItem(
@@ -94,27 +91,25 @@ class _EmbedProbeState extends State<EmbedProbe> {
     ));
   }
 
+  /// The embed has to sit inside a page with a real origin: a top level
+  /// navigation straight to /embed is rejected with player error 153.
+  String _page(String id) {
+    return '<!doctype html><html><head>'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<style>html,body{margin:0;background:#000;height:100%}'
+        'iframe{border:0;width:100%;height:100%}</style></head><body>'
+        '<iframe src="https://www.youtube.com/embed/$id'
+        '?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1'
+        '&origin=https%3A%2F%2Fcassette.app" '
+        'allow="autoplay; encrypted-media" allowfullscreen></iframe>'
+        '</body></html>';
+  }
+
   Future<void> _allowAutoplay() async {
     final Object platform = _controller.platform;
     if (platform is AndroidWebViewController) {
       await platform.setMediaPlaybackRequiresUserGesture(false);
     }
-  }
-
-  void _startPolling() {
-    _poll?.cancel();
-    _poll = Timer.periodic(const Duration(seconds: 3), (_) async {
-      try {
-        final Object result = await _controller.runJavaScriptReturningResult(
-          'JSON.stringify((function(){var v=document.querySelector("video");'
-          'return {has:!!v, paused:v?v.paused:null, t:v?Math.round(v.currentTime):null,'
-          ' rs:v?v.readyState:null, txt:(document.body?document.body.innerText:"").slice(0,90)};})())',
-        );
-        setState(() => _video = result.toString());
-      } catch (error) {
-        setState(() => _video = 'js error $error');
-      }
-    });
   }
 
   @override
