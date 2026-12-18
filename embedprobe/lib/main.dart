@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 /// The question this answers: can the official YouTube embed be the audio
 /// engine while our own screen is the only thing the person sees?
@@ -76,7 +77,6 @@ class _EmbedProbeState extends State<EmbedProbe> {
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0x00000000))
-      ..setMediaPlaybackRequiresUserGesture(false)
       ..setNavigationDelegate(NavigationDelegate(
         onPageFinished: (String url) {
           setState(() => _status = 'ready');
@@ -89,12 +89,21 @@ class _EmbedProbeState extends State<EmbedProbe> {
           'https://www.youtube.com/embed/${widget.videoId}'
           '?autoplay=1&playsinline=1&rel=0&modestbranding=1&controls=0'));
 
-    mediaItem.add(const MediaItem(
+    _allowAutoplay();
+    probeHandler.mediaItem.add(const MediaItem(
       id: 'probe',
       title: 'Embed probe',
       artist: 'Cassette',
       duration: Duration(minutes: 3),
     ));
+  }
+
+  /// Android only: let the embed start without a tap.
+  Future<void> _allowAutoplay() async {
+    final WebViewPlatform? platform = _controller.platform;
+    if (platform is AndroidWebViewController) {
+      await platform.setMediaPlaybackRequiresUserGesture(false);
+    }
   }
 
   void _startTicker() {

@@ -8,6 +8,7 @@ dependencies:
   flutter:
     sdk: flutter
   webview_flutter: ^4.7.0
+  webview_flutter_android: ^4.1.0
   audio_service: ^0.18.15
 dev_dependencies:
   flutter_test:
