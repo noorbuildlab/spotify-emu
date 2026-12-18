@@ -4,6 +4,7 @@ import 'package:cassette_ui/cassette_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:spotifyclone/data/audio_sources.dart';
+import 'package:spotifyclone/data/soundcloud_catalogue.dart';
 import 'package:spotifyclone/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -52,35 +53,21 @@ void main() {
     return 'silent';
   }
 
-  /// Ten catalogue songs, resolved and actually played for four seconds each.
-  /// A source that answers but never renders audio shows up as pos=0.
-  testWidgets('ten songs resolve to audio that plays',
-      (WidgetTester tester) async {
-    // Ten Egyptian catalogue rows, taken from the app's own search for these
-    // artists, with the durations the catalogue gives them.
-    final List<List<String>> songs = <List<String>>[
-      <String>['كان عريك واتنحى (بمشاركة Hamo Eltango)', 'حمو المرشدي', '330000'],
-      <String>['أنا أسد', 'حمو المرشدي', '220000'],
-      <String>['ليلي نهاري (تيك هاوس ريمكس)', 'عمرو دياب', '255000'],
-      <String>['خليك معايا', 'عمرو دياب', '233000'],
-      <String>['على بالي', 'شيرين', '280000'],
-      <String>['تباعاً تباعاً', 'شيرين', '247000'],
-      <String>['ملكة جمال الكون', 'تامر حسني', '174000'],
-      <String>['هي دي', 'تامر حسني', '237000'],
-      <String>['الحظ', 'ويجز', '164000'],
-      <String>['كلام فرسان (بمشاركة محمد منير)', 'ويجز', '216000'],
-    ];
+  /// The rows the new default search shows, resolved and played for four
+  /// seconds each: this is the number a person would experience.
+  testWidgets('ten search rows play full audio', (WidgetTester tester) async {
+    final SoundCloudCatalogue catalogue = SoundCloudCatalogue();
+    final List<Track> rows = await catalogue.search('حمو المرشدي', limit: 10);
+    debugPrint('E2E search_rows=${rows.length}');
+    expect(rows, isNotEmpty, reason: 'the SoundCloud search returned no rows');
+
     final AudioResolver resolver = AudioResolver();
     int playable = 0;
-    int fullCount = 0;
-    int previewCount = 0;
-    for (int i = 0; i < songs.length; i++) {
-      final Track track = Track(
-        id: 900000 + i,
-        title: songs[i][0],
-        durationMs: int.parse(songs[i][2]),
-        artistName: songs[i][1],
-      );
+    int full = 0;
+    int preview = 0;
+    int failed = 0;
+    for (int i = 0; i < rows.length && i < 10; i++) {
+      final Track track = rows[i];
       final AudioPlayer player = AudioPlayer();
       try {
         final ResolvedAudio audio = await resolver.resolve(track);
@@ -93,25 +80,31 @@ void main() {
         await Future<void>.delayed(const Duration(seconds: 4));
         final Duration pos = player.position;
         final bool advanced = pos > const Duration(milliseconds: 500);
-        if (advanced) playable++;
-        if (audio.fullLength) {
-          fullCount++;
+        if (advanced) {
+          playable++;
+          if (audio.fullLength) {
+            full++;
+          } else {
+            preview++;
+          }
         } else {
-          previewCount++;
+          failed++;
         }
-        debugPrint('E2E play ${i + 1} ${track.title} source=${audio.source} '
-            'full=${audio.fullLength} pos=${pos.inMilliseconds} '
-            'playing=${player.playing} ok=$advanced');
+        debugPrint('E2E row ${i + 1} "${track.title}" source=${audio.source} '
+            'full=${audio.fullLength} pos=${pos.inMilliseconds} ok=$advanced');
       } catch (error) {
-        debugPrint('E2E play ${i + 1} ${track.title} FAILED $error');
+        failed++;
+        debugPrint('E2E row ${i + 1} "${track.title}" FAILED $error');
       } finally {
         await player.dispose();
       }
     }
-    debugPrint('E2E playable=$playable/${songs.length} '
-        'full=$fullCount preview=$previewCount');
-    expect(playable, greaterThanOrEqualTo(6),
-        reason: 'fewer than six of ten songs produced audio');
+    debugPrint('E2E rows_playable=$playable/${rows.length} '
+        'full=$full preview=$preview failed=$failed');
+    expect(playable, greaterThanOrEqualTo(9),
+        reason: 'fewer than nine of ten search rows produced audio');
+    expect(full, greaterThanOrEqualTo(9),
+        reason: 'fewer than nine of ten search rows were the full track');
   });
 
   testWidgets('cold start, arabic search, play attempt, library',
@@ -160,22 +153,23 @@ void main() {
           reason: 'the app stopped returning rows after a refusal');
     }
 
-    // A real row from a real search, played long enough that a 30 second
-    // preview could not pass for the whole song, and stopped by the timer.
+    // A real row from the default search: same song, played past 0:35 so a
+    // preview cannot pass for the whole thing, then stopped by the timer.
     String outcome = firstOutcome;
     bool verifiedFull = false;
     await tester.tap(find.text('بحث').last);
     await wait(tester, 2);
     await tester.enterText(find.byType(TextField).first, 'حمو المرشدي');
-    await wait(tester, 12);
-    final Finder wanted = find.text('أنا أسد');
-    debugPrint('E2E wanted_rows=${wanted.evaluate().length}');
-    if (wanted.evaluate().isNotEmpty) {
-      await tester.tap(wanted.first);
-      await wait(tester, 10);
+    await wait(tester, 14);
+    final int rows = find.byType(IdTrackRow).evaluate().length;
+    debugPrint('E2E soundcloud_rows=$rows');
+    if (rows > 0) {
+      await tester.tap(find.byType(IdTrackRow).first);
+      await wait(tester, 12);
       final String? playing = scope.player.current?.title;
-      debugPrint('E2E row_tapped="أنا أسد" playing="$playing" '
-          'isPlaying=${scope.player.isPlaying}');
+      debugPrint('E2E row_tapped playing="${playing}" '
+          'isPlaying=${scope.player.isPlaying} '
+          'previewBadge=${find.text('٣٠ ثانية').evaluate().length}');
       if (scope.player.isPlaying) {
         outcome = 'played';
         for (int i = 0; i < 120; i++) {
