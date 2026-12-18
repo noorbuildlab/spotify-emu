@@ -9,7 +9,7 @@ on:
 
 env:
   APP_REPO: noorapp50-sudo/spotify-clone
-  APP_SHA: 67e27a6081288aa758c03611869b36bbf538cb01
+  APP_SHA: 034d9c9f5c19457e26f4e027df66b33a537ebe66
 
 jobs:
   emulator:
@@ -48,6 +48,12 @@ jobs:
           python3 tools/patch_pubspec.py app/pubspec.yaml
           echo "SOURCE_SHA ${APP_SHA}" | tee -a "$GITHUB_WORKSPACE/build-info.txt"
           grep -E '^version:' app/pubspec.yaml | tee -a "$GITHUB_WORKSPACE/build-info.txt"
+
+      - name: Compile check
+        run: |
+          cd app
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Run on emulator
         uses: reactivecircus/android-emulator-runner@v2
