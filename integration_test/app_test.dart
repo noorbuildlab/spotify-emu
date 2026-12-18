@@ -29,10 +29,10 @@ void main() {
   AppScope scopeOf(WidgetTester tester) =>
       AppScope.of(tester.element(find.byType(Scaffold).first));
 
-  /// Taps a row and waits for either audio or a stated refusal. A refusal is
-  /// captured in the same frame it appears, so the words can be read back.
-  Future<String> attemptPlay(
-      WidgetTester tester, AppScope scope, String shotName) async {
+  /// Taps a row and waits for either audio or a stated refusal. Exactly one
+  /// screenshot is taken per step: two takeScreenshot calls back to back deadlock
+  /// the driver on Android, which is what hung the 6:42 run.
+  Future<String> attemptPlay(WidgetTester tester, AppScope scope) async {
     await tester.tap(find.byType(TrackTile).first);
     for (int i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 500));
@@ -43,8 +43,7 @@ void main() {
       final bool stated = find.textContaining('مش قادر').evaluate().isNotEmpty ||
           scope.player.error != null;
       if (stated) {
-        debugPrint('E2E $shotName refusal=${scope.player.error}');
-        await binding.takeScreenshot('$shotName-refusal');
+        debugPrint('E2E refusal shown');
         return 'refused';
       }
     }
@@ -79,8 +78,9 @@ void main() {
     final AppScope scope = scopeOf(tester);
 
     // First attempt: his music.
-    final String firstOutcome = await attemptPlay(tester, scope, '04-first');
+    final String firstOutcome = await attemptPlay(tester, scope);
     debugPrint('E2E first_attempt=$firstOutcome');
+    await tester.pump(const Duration(milliseconds: 300));
     await binding.takeScreenshot('04-play-attempt');
 
     // A refusal must leave the app usable: search again, same query.
@@ -94,9 +94,9 @@ void main() {
       // And the player path itself, on a video a CI network usually serves.
       await tester.enterText(find.byType(TextField).first, 'never gonna give you up');
       await wait(tester, 8);
-      final String controlOutcome =
-          await attemptPlay(tester, scope, '06-control');
+      final String controlOutcome = await attemptPlay(tester, scope);
       debugPrint('E2E control_attempt=$controlOutcome');
+      await tester.pump(const Duration(milliseconds: 300));
       await binding.takeScreenshot('06-control-attempt');
       if (controlOutcome == 'played') {
         await tester.tap(find.byType(MiniPlayer));
