@@ -99,10 +99,7 @@ jobs:
             adb uninstall com.seif.spotifyclone || true
 
             # Driven flow, built from the same pinned source.
-            cd app
-            flutter pub get
-            flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d emulator-5554
-            cd ..
+            ( cd app && flutter pub get && flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d emulator-5554 )
             adb logcat -d -t 800 > shots/drive-logcat.txt || true
 
       - name: Upload artifacts
