@@ -5,8 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
-/// The question this answers: can the official YouTube embed be the audio
-/// engine while our own screen is the only thing the person sees?
+/// Does the official YouTube embed play audio inside a WebView, and does it
+/// keep playing when the app is not in front? The embed is shown on purpose
+/// here so the screenshot shows what it is doing.
 late ProbeHandler probeHandler;
 
 void main() async {
@@ -22,9 +23,6 @@ void main() async {
   runApp(const ProbeApp());
 }
 
-/// A foreground media service that owns no audio of its own: the sound comes
-/// from the WebView, this keeps the process alive and gives the system a
-/// session to talk to.
 class ProbeHandler extends BaseAudioHandler {
   @override
   Future<void> play() async {
@@ -66,28 +64,26 @@ class EmbedProbe extends StatefulWidget {
 
 class _EmbedProbeState extends State<EmbedProbe> {
   late final WebViewController _controller;
-  bool _playing = false;
   String _status = 'loading';
-  Timer? _ticker;
-  Duration _position = Duration.zero;
+  String _video = 'no js yet';
+  Timer? _poll;
 
   @override
   void initState() {
     super.initState();
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0x00000000))
+      ..setBackgroundColor(const Color(0xFF000000))
       ..setNavigationDelegate(NavigationDelegate(
         onPageFinished: (String url) {
           setState(() => _status = 'ready');
-          _playing = true;
-          _startTicker();
           probeHandler.play();
+          _startPolling();
         },
       ))
       ..loadRequest(Uri.parse(
           'https://www.youtube.com/embed/${widget.videoId}'
-          '?autoplay=1&playsinline=1&rel=0&modestbranding=1&controls=0'));
+          '?autoplay=1&playsinline=1&rel=0&modestbranding=1'));
 
     _allowAutoplay();
     probeHandler.mediaItem.add(const MediaItem(
@@ -98,7 +94,6 @@ class _EmbedProbeState extends State<EmbedProbe> {
     ));
   }
 
-  /// Android only: let the embed start without a tap.
   Future<void> _allowAutoplay() async {
     final Object platform = _controller.platform;
     if (platform is AndroidWebViewController) {
@@ -106,23 +101,25 @@ class _EmbedProbeState extends State<EmbedProbe> {
     }
   }
 
-  void _startTicker() {
-    _ticker?.cancel();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!_playing) return;
-      setState(() => _position += const Duration(seconds: 1));
+  void _startPolling() {
+    _poll?.cancel();
+    _poll = Timer.periodic(const Duration(seconds: 3), (_) async {
+      try {
+        final Object result = await _controller.runJavaScriptReturningResult(
+          'JSON.stringify((function(){var v=document.querySelector("video");'
+          'return {has:!!v, paused:v?v.paused:null, t:v?Math.round(v.currentTime):null,'
+          ' rs:v?v.readyState:null, txt:(document.body?document.body.innerText:"").slice(0,90)};})())',
+        );
+        setState(() => _video = result.toString());
+      } catch (error) {
+        setState(() => _video = 'js error $error');
+      }
     });
-  }
-
-  Future<void> _js(String code) async {
-    try {
-      await _controller.runJavaScript(code);
-    } catch (_) {}
   }
 
   @override
   void dispose() {
-    _ticker?.cancel();
+    _poll?.cancel();
     super.dispose();
   }
 
@@ -131,64 +128,34 @@ class _EmbedProbeState extends State<EmbedProbe> {
     return Scaffold(
       backgroundColor: const Color(0xFF101014),
       body: SafeArea(
-        child: Stack(
+        child: Column(
           children: <Widget>[
-            Column(
-              children: <Widget>[
-                const SizedBox(height: 24),
-                Container(
-                  width: 240,
-                  height: 240,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF26262E),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  alignment: Alignment.center,
-                  child: const Text('COVER',
-                      style: TextStyle(color: Colors.white54, fontSize: 12)),
-                ),
-                const SizedBox(height: 24),
-                const Text('Embed probe',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700)),
-                const SizedBox(height: 6),
-                Text('EMBED PROBE $_status  ${_position.inSeconds}s',
-                    style:
-                        const TextStyle(color: Colors.white54, fontSize: 12)),
-                const Spacer(),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    IconButton(
-                      iconSize: 44,
-                      color: Colors.white,
-                      icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
-                      onPressed: () {
-                        setState(() => _playing = !_playing);
-                        _js(_playing
-                            ? 'document.querySelector("video").play()'
-                            : 'document.querySelector("video").pause()');
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 32),
-              ],
+            SizedBox(
+              height: 260,
+              width: double.infinity,
+              child: WebViewWidget(controller: _controller),
             ),
-            Positioned(
-              left: 0,
-              top: 0,
-              child: Opacity(
-                opacity: 0.0,
-                child: SizedBox(
-                  width: 1,
-                  height: 1,
-                  child: WebViewWidget(controller: _controller),
-                ),
+            Container(
+              width: double.infinity,
+              color: Colors.black,
+              padding: const EdgeInsets.all(6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text('EMBED PROBE $_status',
+                      style: const TextStyle(color: Colors.white, fontSize: 11)),
+                  const SizedBox(height: 4),
+                  Text(_video,
+                      maxLines: 4,
+                      style: const TextStyle(
+                          color: Colors.amber, fontSize: 10, height: 1.25)),
+                ],
               ),
             ),
+            const Spacer(),
+            const Text('our screen',
+                style: TextStyle(color: Colors.white38, fontSize: 12)),
+            const SizedBox(height: 24),
           ],
         ),
       ),

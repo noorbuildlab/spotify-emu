@@ -54,11 +54,15 @@ jobs:
             mkdir -p shots
             adb install -r probe/build/app/outputs/flutter-apk/app-release.apk
             adb shell am start -n com.example.embedprobe/.MainActivity
-            sleep 22
-            adb exec-out screencap -p > shots/embed-01-playing.png
+            sleep 20
+            adb exec-out screencap -p > shots/embed-01-autoplay.png
             adb shell dumpsys audio > shots/embed-audio-foreground.txt || true
             adb shell dumpsys media_session > shots/embed-mediasession.txt || true
-            adb logcat -d -t 3000 > shots/embed-logcat-full.txt || true
+            adb logcat -d -t 4000 > shots/embed-logcat-full.txt || true
+            adb shell input tap 360 400
+            sleep 8
+            adb exec-out screencap -p > shots/embed-02-after-tap.png
+            adb shell dumpsys audio > shots/embed-audio-after-tap.txt || true
             adb shell input keyevent KEYCODE_HOME
             sleep 15
             adb shell dumpsys audio > shots/embed-audio-background.txt || true
