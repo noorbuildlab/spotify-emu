@@ -100,7 +100,7 @@ class _EmbedProbeState extends State<EmbedProbe> {
 
   /// Android only: let the embed start without a tap.
   Future<void> _allowAutoplay() async {
-    final WebViewPlatform? platform = _controller.platform;
+    final Object platform = _controller.platform;
     if (platform is AndroidWebViewController) {
       await platform.setMediaPlaybackRequiresUserGesture(false);
     }
