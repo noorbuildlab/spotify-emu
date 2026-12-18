@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:cassette_ui/cassette_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,8 +38,9 @@ void main() {
           scope.player.position > const Duration(seconds: 1)) {
         return 'played';
       }
-      final bool stated = find.textContaining('مش قادر').evaluate().isNotEmpty ||
-          scope.player.error != null;
+      final bool stated =
+          find.textContaining('مش قادر').evaluate().isNotEmpty ||
+              scope.player.error != null;
       if (stated) {
         debugPrint('E2E refusal shown');
         return 'refused';
@@ -75,6 +78,8 @@ void main() {
     final AppScope scope = scopeOf(tester);
     final String firstOutcome = await attemptPlay(tester, scope);
     debugPrint('E2E first_attempt=$firstOutcome');
+    expect(firstOutcome, isNot('silent'));
+    await tester.pump(const Duration(milliseconds: 300));
     await binding.takeScreenshot('04-play-attempt');
 
     // A refusal must leave the app usable.
@@ -90,6 +95,20 @@ void main() {
     await tester.tap(find.byType(IdMiniPlayer));
     await wait(tester, 3);
     await binding.takeScreenshot('06-player');
+    await tester.tap(find.byIcon(Icons.repeat).first);
+    await wait(tester, 1);
+    expect(scope.player.repeat.name, 'all');
+    await tester.tap(find.byTooltip('مؤقت النوم'));
+    await wait(tester, 1);
+    await tester.tap(find.text('١٥ دقيقة'));
+    await wait(tester, 1);
+    expect(scope.player.sleepDeadline, isNotNull);
+    await tester.tap(find.byKey(const ValueKey('cassette-queue')));
+    await wait(tester, 2);
+    expect(find.text('الطابور'), findsOneWidget);
+    await binding.takeScreenshot('08-queue');
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await wait(tester, 1);
     // The player closes with the identity's own chevron, so pop the route
     // directly instead of hunting for a platform back button.
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
@@ -100,5 +119,54 @@ void main() {
     await wait(tester, 3);
     await binding.takeScreenshot('07-library');
     expect(find.text('أغاني معجبة'), findsWidgets);
+    expect(find.text('إذاعات'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('cassette-settings')));
+    await wait(tester, 2);
+    expect(find.text('الإعدادات'), findsOneWidget);
+    final bool autoplay = scope.library.autoplay;
+    await tester.tap(find.byType(SwitchListTile).at(1));
+    await wait(tester, 1);
+    expect(scope.library.autoplay, isNot(autoplay));
+    await binding.takeScreenshot('09-settings');
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await wait(tester, 2);
+    await tester.ensureVisible(find.text('الإحصاءات'));
+    await tester.tap(find.text('الإحصاءات'));
+    await wait(tester, 2);
+    expect(find.text('إجمالي مدة الأغاني المعجبة'), findsOneWidget);
+    await binding.takeScreenshot('10-stats');
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await wait(tester, 2);
+    final offline = scope.offline;
+    expect(offline, isNotNull);
+    // Synthetic WAV data only: exercising the local file store and real decoder
+    // must not depend on an account or on the remote catalogue.
+    final ByteData wav = ByteData(44 + 8000 * 8 * 2);
+    final Uint8List bytes = wav.buffer.asUint8List();
+    void text(int offset, String value) =>
+        bytes.setRange(offset, offset + value.length, value.codeUnits);
+    text(0, 'RIFF');
+    wav.setUint32(4, bytes.length - 8, Endian.little);
+    text(8, 'WAVEfmt ');
+    wav.setUint32(16, 16, Endian.little);
+    wav.setUint16(20, 1, Endian.little);
+    wav.setUint16(22, 1, Endian.little);
+    wav.setUint32(24, 8000, Endian.little);
+    wav.setUint32(28, 16000, Endian.little);
+    wav.setUint16(32, 2, Endian.little);
+    wav.setUint16(34, 16, Endian.little);
+    text(36, 'data');
+    wav.setUint32(40, bytes.length - 44, Endian.little);
+    await offline!
+        .importAudio('تجربة محلية.wav', Stream<List<int>>.value(bytes));
+    await tester.ensureVisible(find.text('مكتبتي المحلية'));
+    await tester.tap(find.text('مكتبتي المحلية'));
+    await wait(tester, 2);
+    await tester.tap(find.text('تجربة محلية'));
+    await wait(tester, 3);
+    expect(scope.player.current?.id, isNegative);
+    expect(
+        scope.player.position, greaterThan(const Duration(milliseconds: 500)));
+    await binding.takeScreenshot('11-local-audio');
   });
 }
