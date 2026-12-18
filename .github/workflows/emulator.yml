@@ -9,7 +9,7 @@ on:
 
 env:
   APP_REPO: noorapp50-sudo/spotify-clone
-  APP_SHA: d7a57f94698c187265775fa8c8689801b8bafa05
+  APP_SHA: 56af40c97d5e2714095d8145fbca01f599db3d35
 
 jobs:
   emulator:
@@ -92,6 +92,7 @@ jobs:
 
             # Background playback on the release build, after onboarding has
             # already happened in the driven run.
+            adb uninstall com.seif.spotifyclone || true
             adb install -r /tmp/release.apk
             adb shell am start -n com.seif.spotifyclone/.MainActivity
             sleep 12
