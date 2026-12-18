@@ -1,13 +1,10 @@
-import 'dart:async';
-
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
-import 'package:webview_flutter/webview_flutter.dart';
-import 'package:webview_flutter_android/webview_flutter_android.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
-/// Does the official YouTube embed play audio inside a WebView, and does it
-/// keep playing when the app is not in front? The embed is shown on purpose
-/// here so the screenshot shows what it is doing.
+/// Does the official YouTube embed keep playing when the app is not in front?
+/// inappwebview never pauses the web view on its own, which is the whole point
+/// of this probe.
 late ProbeHandler probeHandler;
 
 void main() async {
@@ -63,36 +60,9 @@ class EmbedProbe extends StatefulWidget {
 }
 
 class _EmbedProbeState extends State<EmbedProbe> {
-  late final WebViewController _controller;
+  final InAppWebViewKeepAlive _keepAlive = InAppWebViewKeepAlive();
   String _status = 'loading';
-  String _video = 'no js yet';
-  Timer? _poll;
 
-  @override
-  void initState() {
-    super.initState();
-    _controller = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0xFF000000))
-      ..setNavigationDelegate(NavigationDelegate(
-        onPageFinished: (String url) {
-          setState(() => _status = 'ready');
-          probeHandler.play();
-        },
-      ))
-      ..loadHtmlString(_page(widget.videoId), baseUrl: 'https://cassette.app/');
-
-    _allowAutoplay();
-    probeHandler.mediaItem.add(const MediaItem(
-      id: 'probe',
-      title: 'Embed probe',
-      artist: 'Cassette',
-      duration: Duration(minutes: 3),
-    ));
-  }
-
-  /// The embed has to sit inside a page with a real origin: a top level
-  /// navigation straight to /embed is rejected with player error 153.
   String _page(String id) {
     return '<!doctype html><html><head>'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -105,19 +75,6 @@ class _EmbedProbeState extends State<EmbedProbe> {
         '</body></html>';
   }
 
-  Future<void> _allowAutoplay() async {
-    final Object platform = _controller.platform;
-    if (platform is AndroidWebViewController) {
-      await platform.setMediaPlaybackRequiresUserGesture(false);
-    }
-  }
-
-  @override
-  void dispose() {
-    _poll?.cancel();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -125,32 +82,36 @@ class _EmbedProbeState extends State<EmbedProbe> {
       body: SafeArea(
         child: Column(
           children: <Widget>[
-            // The engine only: one pixel, invisible, still playing.
+            // The engine: hidden, one pixel, never paused by us.
             SizedBox(
               height: 1,
               width: 1,
               child: Opacity(
                 opacity: 0.0,
-                child: WebViewWidget(controller: _controller),
+                child: InAppWebView(
+                  keepAlive: _keepAlive,
+                  initialSettings: InAppWebViewSettings(
+                    mediaPlaybackRequiresUserGesture: false,
+                    allowsInlineMediaPlayback: true,
+                    javaScriptEnabled: true,
+                    useHybridComposition: true,
+                  ),
+                  onWebViewCreated: (InAppWebViewController controller) {
+                    controller.loadData(
+                      data: _page(widget.videoId),
+                      mimeType: 'text/html',
+                      encoding: 'utf-8',
+                      baseUrl: WebUri('https://cassette.app/'),
+                    );
+                    setState(() => _status = 'created');
+                    probeHandler.play();
+                  },
+                ),
               ),
             ),
-            Container(
-              width: double.infinity,
-              color: Colors.black,
-              padding: const EdgeInsets.all(6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text('EMBED PROBE $_status',
-                      style: const TextStyle(color: Colors.white, fontSize: 11)),
-                  const SizedBox(height: 4),
-                  Text(_video,
-                      maxLines: 4,
-                      style: const TextStyle(
-                          color: Colors.amber, fontSize: 10, height: 1.25)),
-                ],
-              ),
-            ),
+            const SizedBox(height: 40),
+            Text('EMBED PROBE $_status',
+                style: const TextStyle(color: Colors.white, fontSize: 12)),
             const Spacer(),
             const Text('our screen',
                 style: TextStyle(color: Colors.white38, fontSize: 12)),
