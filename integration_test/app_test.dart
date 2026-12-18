@@ -160,22 +160,45 @@ void main() {
           reason: 'the app stopped returning rows after a refusal');
     }
 
-    // Play something the sources do serve through the real UI, so the player
-    // screen is captured actually running rather than stopped.
+    // A real row from a real search, played long enough that a 30 second
+    // preview could not pass for the whole song, and stopped by the timer.
     String outcome = firstOutcome;
-    if (firstOutcome != 'played') {
-      await tester.tap(find.text('بحث').last);
-      await wait(tester, 2);
-      await tester.enterText(find.byType(TextField).first, 'Amr Diab');
-      await wait(tester, 11);
-      final String second = await attemptPlay(tester, scope);
-      debugPrint('E2E second_attempt=$second');
-      if (second == 'played') {
+    bool verifiedFull = false;
+    await tester.tap(find.text('بحث').last);
+    await wait(tester, 2);
+    await tester.enterText(find.byType(TextField).first, 'حمو المرشدي');
+    await wait(tester, 12);
+    final Finder wanted = find.text('أنا أسد');
+    debugPrint('E2E wanted_rows=${wanted.evaluate().length}');
+    if (wanted.evaluate().isNotEmpty) {
+      await tester.tap(wanted.first);
+      await wait(tester, 10);
+      final String? playing = scope.player.current?.title;
+      debugPrint('E2E row_tapped="أنا أسد" playing="$playing" '
+          'isPlaying=${scope.player.isPlaying}');
+      if (scope.player.isPlaying) {
         outcome = 'played';
-        await wait(tester, 3);
-        await binding.takeScreenshot('05b-playing-known-song');
+        for (int i = 0; i < 120; i++) {
+          if (scope.player.position > const Duration(seconds: 36)) break;
+          await wait(tester, 1);
+        }
+        verifiedFull = scope.player.position > const Duration(seconds: 30);
+        debugPrint('E2E full_proof position=${scope.player.position.inSeconds}s '
+            'title="${scope.player.current?.title}" ok=$verifiedFull');
+        await binding.takeScreenshot('05b-playing-past-35s');
+
+        scope.player.setSleepTimer(const Duration(seconds: 20));
+        await wait(tester, 28);
+        final bool stopped = !scope.player.isPlaying;
+        debugPrint('E2E sleep_timer stopped=$stopped '
+            'position=${scope.player.position.inSeconds}s');
+        await binding.takeScreenshot('05c-after-sleep-timer');
+        expect(stopped, isTrue,
+            reason: 'the sleep timer did not stop playback');
       }
     }
+    expect(verifiedFull, isTrue,
+        reason: 'no track played past 0:35 from the app UI');
 
     // The player, on whatever is current.
     await tester.tap(find.byType(IdMiniPlayer));
