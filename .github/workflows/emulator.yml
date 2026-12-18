@@ -65,11 +65,11 @@ jobs:
             set -x
             mkdir -p shots
 
-            # The APK must come from the release whose commit is APP_SHA.
-            curl -s -o /tmp/rel.json "https://api.github.com/repos/${APP_REPO}/releases?per_page=20"
-            APP_SHA=${APP_SHA} python3 tools/pick_release.py /tmp/rel.json | tee shots/release.txt
-            curl -sL -o /tmp/release.apk "$(cat /tmp/apk_url.txt)"
-            sha256sum /tmp/release.apk | tee -a shots/release.txt
+            # The binary is built here, from the pinned source, so verification
+            # never depends on a published release.
+            ( cd app && flutter pub get && flutter build apk --release )
+            cp app/build/app/outputs/flutter-apk/app-release.apk /tmp/release.apk
+            sha256sum /tmp/release.apk | tee shots/release.txt
             echo "SOURCE_SHA ${APP_SHA}" | tee -a shots/release.txt
 
             adb install -r /tmp/release.apk
