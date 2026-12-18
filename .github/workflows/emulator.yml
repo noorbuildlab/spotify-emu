@@ -1,0 +1,93 @@
+name: Emulator check
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+          cache: true
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none -camera-front none
+          script: |
+            set -x
+            mkdir -p shots
+
+            # ---- 1. the published release APK, exactly what Seif installs ----
+            curl -sL -o /tmp/release.apk https://github.com/noorapp50-sudo/spotify-clone/releases/download/v1.0.2/spotify-clone.apk
+            ls -l /tmp/release.apk
+            adb install -r /tmp/release.apk
+            adb shell am start -n com.seif.spotifyclone/.MainActivity
+            sleep 14
+            adb exec-out screencap -p > shots/rel-01-cold-start.png
+            adb shell dumpsys activity activities | grep -i mResumedActivity > shots/rel-resumed.txt || true
+
+            # first run: the name field is focused, type and submit
+            adb shell input text Seif
+            sleep 2
+            adb shell input keyevent 66
+            sleep 14
+            adb exec-out screencap -p > shots/rel-02-home.png
+
+            # tap the first quick-pick tile and see whether audio starts
+            adb shell dumpsys media_session > shots/rel-mediasession-before.txt
+            adb shell input tap 270 320
+            sleep 12
+            adb exec-out screencap -p > shots/rel-03-after-tap.png
+            adb shell dumpsys media_session > shots/rel-mediasession-after.txt
+
+            # background it: the notification must be there and playback must continue
+            adb shell input keyevent KEYCODE_HOME
+            sleep 8
+            adb exec-out screencap -p > shots/rel-04-background.png
+            adb shell dumpsys notification --noredact > shots/rel-notifications.txt
+            adb shell dumpsys media_session > shots/rel-mediasession-background.txt
+            adb logcat -d -t 800 > shots/rel-logcat.txt || true
+            adb uninstall com.seif.spotifyclone || true
+
+            # ---- 2. the driven flow on the same source ----
+            flutter pub get
+            flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d emulator-5554
+            adb logcat -d -t 800 > shots/drive-logcat.txt || true
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-artifacts
+          path: |
+            shots
+            screenshots
+          if-no-files-found: warn

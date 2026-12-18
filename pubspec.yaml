@@ -1,0 +1,28 @@
+name: spotifyclone
+description: "A Spotify-style music player for Android."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  just_audio: ^0.9.40
+  audio_service: ^0.18.15
+  cached_network_image: ^3.4.1
+  shared_preferences: ^2.3.2
+  http: ^1.2.2
+  share_plus: ^7.2.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
