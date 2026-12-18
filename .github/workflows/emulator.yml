@@ -55,14 +55,9 @@ jobs:
             adb shell am start -n com.seif.spotifyclone/.MainActivity
             sleep 14
             adb exec-out screencap -p > shots/rel-01-cold-start.png
-            adb shell dumpsys activity activities | grep -i mResumedActivity > shots/rel-resumed.txt || true
-
-            # Android 13 asks for notification permission on first run: allow it.
             adb shell input tap 364 857
             sleep 3
             adb exec-out screencap -p > shots/rel-01b-after-permission.png
-
-            # first run asks for a name: type it and submit with the IME action
             adb shell input tap 364 1263
             sleep 2
             adb shell input text Seif
@@ -71,21 +66,27 @@ jobs:
             sleep 16
             adb exec-out screencap -p > shots/rel-02-home.png
 
-            # tap the first quick-pick tile and see whether audio really starts
-            adb shell dumpsys media_session > shots/rel-mediasession-before.txt
-            adb shell input tap 190 275
-            sleep 14
-            adb exec-out screencap -p > shots/rel-03-after-tap.png
-            adb shell dumpsys media_session > shots/rel-mediasession-after.txt
-            adb shell dumpsys activity services com.seif.spotifyclone > shots/rel-services.txt || true
+            # Does an OS-level touch reach the Flutter surface in a release build?
+            adb shell input tap 364 1455
+            sleep 5
+            adb exec-out screencap -p > shots/d-02-search-tab.png
 
-            # background it: the notification must be there and playback must continue
+            adb shell input tap 364 145
+            sleep 2
+            adb shell input text hamo
+            sleep 8
+            adb exec-out screencap -p > shots/d-03-search-typed.png
+            adb shell input tap 364 357
+            sleep 15
+            adb exec-out screencap -p > shots/d-04-after-result-tap.png
+            adb shell dumpsys media_session > shots/d-mediasession.txt
+            adb shell dumpsys activity services com.seif.spotifyclone > shots/d-services.txt || true
+
             adb shell input keyevent KEYCODE_HOME
             sleep 10
             adb exec-out screencap -p > shots/rel-04-background.png
             adb shell dumpsys notification --noredact > shots/rel-notifications.txt
-            adb shell dumpsys media_session > shots/rel-mediasession-background.txt
-            adb logcat -d -t 800 > shots/rel-logcat.txt || true
+            adb logcat -d -t 1200 > shots/rel-logcat.txt || true
             adb uninstall com.seif.spotifyclone || true
 
             # ---- 2. the driven flow on the same source ----
