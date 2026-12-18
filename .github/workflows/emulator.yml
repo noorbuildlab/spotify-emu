@@ -1,16 +1,25 @@
 name: Emulator check
 
+# The app source is NOT copied into this repo. It is fetched from the main
+# repo at the pinned commit below, and the APK is fetched from the release
+# whose target_commitish equals that same commit, so the binary under test and
+# the source being driven can never drift apart.
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
+
+env:
+  APP_REPO: noorapp50-sudo/spotify-clone
+  APP_SHA: f699605af415b573b55629e2263a1cf5b9d59194
 
 jobs:
   emulator:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
-      - name: Checkout
+      - name: Checkout harness
         uses: actions/checkout@v4
 
       - name: Set up Java
@@ -32,6 +41,17 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Fetch the app source at the pinned commit
+        run: |
+          set -eux
+          curl -sL -o app.tgz "https://codeload.github.com/${APP_REPO}/tar.gz/${APP_SHA}"
+          rm -rf app && mkdir app
+          tar xzf app.tgz -C app --strip-components=1
+          cp -r integration_test test_driver app/
+          python3 tools/patch_pubspec.py app/pubspec.yaml
+          echo "SOURCE_SHA ${APP_SHA}" | tee -a "$GITHUB_WORKSPACE/build-info.txt"
+          grep -E '^version:' app/pubspec.yaml | tee -a "$GITHUB_WORKSPACE/build-info.txt"
+
       - name: Run on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -45,19 +65,19 @@ jobs:
             set -x
             mkdir -p shots
 
-            # ---- 1. the published release APK, exactly what Seif installs ----
-            curl -s -o /tmp/latest.json https://api.github.com/repos/noorapp50-sudo/spotify-clone/releases/latest
-            cat /tmp/latest.json | python3 -c "import json,sys; d=json.load(sys.stdin); print('RELEASE_TAG', d['tag_name']); print('RELEASE_SHA', d['target_commitish']); print('ASSET', d['assets'][0]['browser_download_url'], d['assets'][0]['size'])" | tee shots/release.txt
-            curl -sL -o /tmp/release.apk "$(python3 -c "import json;print(json.load(open('/tmp/latest.json'))['assets'][0]['browser_download_url'])")"
-            ls -l /tmp/release.apk
+            # The APK must come from the release whose commit is APP_SHA.
+            curl -s -o /tmp/rel.json "https://api.github.com/repos/${APP_REPO}/releases?per_page=20"
+            APP_SHA=${APP_SHA} python3 tools/pick_release.py /tmp/rel.json | tee shots/release.txt
+            curl -sL -o /tmp/release.apk "$(cat /tmp/apk_url.txt)"
             sha256sum /tmp/release.apk | tee -a shots/release.txt
+            echo "SOURCE_SHA ${APP_SHA}" | tee -a shots/release.txt
+
             adb install -r /tmp/release.apk
             adb shell am start -n com.seif.spotifyclone/.MainActivity
             sleep 14
             adb exec-out screencap -p > shots/rel-01-cold-start.png
             adb shell input tap 364 857
             sleep 3
-            adb exec-out screencap -p > shots/rel-01b-after-permission.png
             adb shell input tap 364 1263
             sleep 2
             adb shell input text Seif
@@ -65,41 +85,32 @@ jobs:
             adb shell input keyevent 66
             sleep 16
             adb exec-out screencap -p > shots/rel-02-home.png
-
-            # Does an OS-level touch reach the Flutter surface in a release build?
-            adb shell input tap 364 1455
-            sleep 5
-            adb exec-out screencap -p > shots/d-02-search-tab.png
-
-            adb shell input tap 364 145
+            # second tap so the first-tap-after-dialog swallow cannot eat it
+            adb shell input tap 190 275
             sleep 2
-            adb shell input text hamo
-            sleep 8
-            adb exec-out screencap -p > shots/d-03-search-typed.png
-            adb shell input tap 364 357
-            sleep 15
-            adb exec-out screencap -p > shots/d-04-after-result-tap.png
-            adb shell dumpsys media_session > shots/d-mediasession.txt
-            adb shell dumpsys activity services com.seif.spotifyclone > shots/d-services.txt || true
-
+            adb shell input tap 190 275
+            sleep 14
+            adb exec-out screencap -p > shots/rel-03-playing.png
+            adb shell dumpsys media_session > shots/rel-mediasession.txt
             adb shell input keyevent KEYCODE_HOME
             sleep 10
-            adb exec-out screencap -p > shots/rel-04-background.png
             adb shell dumpsys notification --noredact > shots/rel-notifications.txt
-            adb logcat -d -t 1200 > shots/rel-logcat.txt || true
+            adb logcat -d -t 800 > shots/rel-logcat.txt || true
             adb uninstall com.seif.spotifyclone || true
 
-            # ---- 2. the driven flow on the same source ----
+            # Driven flow, built from the same pinned source.
+            cd app
             flutter pub get
             flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d emulator-5554
+            cd ..
             adb logcat -d -t 800 > shots/drive-logcat.txt || true
 
-      - name: Upload screenshots
+      - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: emulator-artifacts
           path: |
             shots
-            screenshots
+            app/screenshots
           if-no-files-found: warn
