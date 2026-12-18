@@ -77,6 +77,10 @@ void main() {
     final String firstOutcome = await attemptPlay(tester, scope);
     debugPrint('E2E first_attempt=$firstOutcome');
     expect(firstOutcome, isNot('silent'));
+    if (firstOutcome == 'refused') {
+      expect(find.textContaining('مش قادر أشغّل'), findsOneWidget);
+      expect(scope.library.recent, isEmpty);
+    }
     await tester.pump(const Duration(milliseconds: 300));
     await binding.takeScreenshot('04-play-attempt');
 
@@ -93,6 +97,9 @@ void main() {
     await tester.tap(find.byType(IdMiniPlayer));
     await wait(tester, 3);
     await binding.takeScreenshot('06-player');
+    if (firstOutcome == 'refused') {
+      expect(find.text('واقف'), findsOneWidget);
+    }
     await tester.tap(find.byIcon(Icons.repeat).first);
     await wait(tester, 1);
     expect(scope.player.repeat.name, 'all');
