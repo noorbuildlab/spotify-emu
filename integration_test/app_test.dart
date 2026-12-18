@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cassette_ui/cassette_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
@@ -54,17 +56,19 @@ void main() {
   /// A source that answers but never renders audio shows up as pos=0.
   testWidgets('ten songs resolve to audio that plays',
       (WidgetTester tester) async {
+    // The ten rows the home screen actually shows, with the durations the
+    // catalogue gives them: this is the content a person would tap.
     final List<List<String>> songs = <List<String>>[
-      <String>['Tamally Maak', 'Amr Diab'],
-      <String>['Nour El Ein', 'Amr Diab'],
-      <String>['Blank Space', 'Taylor Swift'],
-      <String>['Shape of You', 'Ed Sheeran'],
-      <String>['Yellow', 'Coldplay'],
-      <String>['Hello', 'Adele'],
-      <String>['Blinding Lights', 'The Weeknd'],
-      <String>['Li Beirut', 'Fairuz'],
-      <String>['Bum Bum', 'Mohamed Ramadan'],
-      <String>['Believe', 'Cher'],
+      <String>['Khayen', 'Sherine', '212000'],
+      <String>['كله قالي اسمعنا هو', 'Amr Gaber', '183000'],
+      <String>['We Akhryan', 'Mahmoud El Esseily', '186000'],
+      <String>['عيوني', 'Al Walid Hallani', '208000'],
+      <String>['BAHIBEK / بيحبك', 'Haifa Wehbe', '248000'],
+      <String>['Jamalo', 'Adam', '185000'],
+      <String>['عيونه هتدمع', 'Pousi', '219000'],
+      <String>['Ana Mn Gherak', 'Bahaa Sultan', '212000'],
+      <String>['مش مغروة', 'Ruby', '204000'],
+      <String>['Tamally Maak', 'Amr Diab', '262000'],
     ];
     final AudioResolver resolver = AudioResolver();
     int playable = 0;
@@ -72,7 +76,7 @@ void main() {
       final Track track = Track(
         id: 900000 + i,
         title: songs[i][0],
-        durationMs: 0,
+        durationMs: int.parse(songs[i][2]),
         artistName: songs[i][1],
       );
       final AudioPlayer player = AudioPlayer();
@@ -83,7 +87,7 @@ void main() {
         } else {
           await player.setUrl(audio.url);
         }
-        await player.play();
+        unawaited(player.play());
         await Future<void>.delayed(const Duration(seconds: 4));
         final Duration pos = player.position;
         final bool advanced = pos > const Duration(milliseconds: 500);
@@ -148,11 +152,28 @@ void main() {
           reason: 'the app stopped returning rows after a refusal');
     }
 
+    // Play something the sources do serve through the real UI, so the player
+    // screen is captured actually running rather than stopped.
+    String outcome = firstOutcome;
+    if (firstOutcome != 'played') {
+      await tester.tap(find.text('بحث').last);
+      await wait(tester, 2);
+      await tester.enterText(find.byType(TextField).first, 'Amr Diab');
+      await wait(tester, 11);
+      final String second = await attemptPlay(tester, scope);
+      debugPrint('E2E second_attempt=$second');
+      if (second == 'played') {
+        outcome = 'played';
+        await wait(tester, 3);
+        await binding.takeScreenshot('05b-playing-known-song');
+      }
+    }
+
     // The player, on whatever is current.
     await tester.tap(find.byType(IdMiniPlayer));
     await wait(tester, 3);
     await binding.takeScreenshot('06-player');
-    if (firstOutcome == 'refused') {
+    if (outcome == 'refused') {
       expect(find.text('واقف'), findsOneWidget);
     }
     await tester.tap(find.byIcon(Icons.repeat).first);
