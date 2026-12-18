@@ -1,5 +1,5 @@
 name: embedprobe
-description: Probe whether the official YouTube embed plays audio inside a WebView.
+description: Probe the official YouTube embed hidden behind our own UI, with a media foreground service.
 publish_to: 'none'
 version: 1.0.0+1
 environment:
@@ -8,6 +8,7 @@ dependencies:
   flutter:
     sdk: flutter
   webview_flutter: ^4.7.0
+  audio_service: ^0.18.15
 dev_dependencies:
   flutter_test:
     sdk: flutter

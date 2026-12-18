@@ -45,6 +45,8 @@ jobs:
             flutter create --platforms=android --project-name embedprobe --org com.example probe
             cp embedprobe/lib/main.dart probe/lib/main.dart
             cp embedprobe/pubspec.yaml probe/pubspec.yaml
+            cp embedprobe/android/app/src/main/kotlin/com/example/embedprobe/MainActivity.kt probe/android/app/src/main/kotlin/com/example/embedprobe/MainActivity.kt
+            python3 tools/patch_manifest.py
             ( cd probe && flutter pub get && flutter build apk --release )
             adb install -r probe/build/app/outputs/flutter-apk/app-release.apk
             adb shell am start -n com.example.embedprobe/.MainActivity
