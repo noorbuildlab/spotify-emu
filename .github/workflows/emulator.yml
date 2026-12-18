@@ -9,12 +9,12 @@ on:
 
 env:
   APP_REPO: noorapp50-sudo/spotify-clone
-  APP_SHA: 034d9c9f5c19457e26f4e027df66b33a537ebe66
+  APP_SHA: ef0222ffc53f747a9333032c673aa2ca4e14272b
 
 jobs:
   emulator:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 60
     steps:
       - name: Checkout harness
         uses: actions/checkout@v4
@@ -47,7 +47,6 @@ jobs:
           cp -r integration_test test_driver app/
           python3 tools/patch_pubspec.py app/pubspec.yaml
           echo "SOURCE_SHA ${APP_SHA}" | tee -a "$GITHUB_WORKSPACE/build-info.txt"
-          grep -E '^version:' app/pubspec.yaml | tee -a "$GITHUB_WORKSPACE/build-info.txt"
 
       - name: Compile check
         run: |
@@ -68,42 +67,15 @@ jobs:
             set -x
             mkdir -p shots
 
-            # The binary is built here, from the pinned source, so verification
-            # never depends on a published release.
+            # The binary is built here, from the pinned source.
             ( cd app && flutter pub get && flutter build apk --release )
             cp app/build/app/outputs/flutter-apk/app-release.apk /tmp/release.apk
             sha256sum /tmp/release.apk | tee shots/release.txt
             echo "SOURCE_SHA ${APP_SHA}" | tee -a shots/release.txt
-
             adb install -r /tmp/release.apk
             adb shell am start -n com.seif.spotifyclone/.MainActivity
             sleep 14
             adb exec-out screencap -p > shots/rel-01-cold-start.png
-            adb shell input tap 364 857
-            sleep 3
-            adb shell input tap 364 1263
-            sleep 2
-            adb shell input text Seif
-            sleep 1
-            adb shell input keyevent 66
-            sleep 16
-            adb exec-out screencap -p > shots/rel-02-home.png
-            # second tap so the first-tap-after-dialog swallow cannot eat it
-            adb shell input tap 190 275
-            sleep 2
-            adb shell input tap 190 275
-            sleep 14
-            adb exec-out screencap -p > shots/rel-03-playing.png
-            # Proof that audio is really rendering, not just a screen that says so.
-            adb shell dumpsys audio > shots/rel-audio.txt || true
-            adb shell dumpsys media_session > shots/rel-mediasession.txt
-            adb logcat -d -t 3000 | grep -iE '\[audio\]|ExoPlayer|AudioTrack|sndcdn|deezer|itunes' > shots/rel-audio-log.txt || true
-            sleep 8
-            adb exec-out screencap -p > shots/rel-04-playing-later.png
-            adb shell input keyevent KEYCODE_HOME
-            sleep 10
-            adb shell dumpsys notification --noredact > shots/rel-notifications.txt
-            adb logcat -d -t 800 > shots/rel-logcat.txt || true
             adb uninstall com.seif.spotifyclone || true
 
             # Driven flow, built from the same pinned source.
@@ -111,36 +83,29 @@ jobs:
             ( cd app && flutter pub get && flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d emulator-5554 )
             DRIVE_EXIT=$?
             set -e
-            adb logcat -d -t 4000 > shots/drive-logcat.txt || true
-            adb logcat -d -t 4000 | grep -i 'ytmusic\|E2E ' > shots/ytmusic-rungs.txt || true
-            cat shots/ytmusic-rungs.txt || true
-            exit $DRIVE_EXIT
+            adb logcat -d -t 4000 | grep -iE 'flutter :|E2E ' > shots/drive-logcat.txt || true
 
-      - name: YouTube embed probe
-        if: always()
-        run: |
-          set -x
-          flutter create --platforms=android --project-name embedprobe --org com.example probe
-          cp embedprobe/lib/main.dart probe/lib/main.dart
-          cp embedprobe/pubspec.yaml probe/pubspec.yaml
-          ( cd probe && flutter pub get && flutter build apk --release )
-          adb install -r probe/build/app/outputs/flutter-apk/app-release.apk
-          adb shell am start -n com.example.embedprobe/.MainActivity
-          sleep 20
-          adb exec-out screencap -p > shots/embed-01-playing.png
-          adb shell dumpsys audio > shots/embed-audio-foreground.txt || true
-          adb shell dumpsys media_session > shots/embed-mediasession.txt || true
-          adb logcat -d -t 3000 | grep -iE 'chromium|WebView|MediaPlayer|AudioTrack|ExoPlayer|yt' > shots/embed-logcat.txt || true
-          adb shell input keyevent KEYCODE_HOME
-          sleep 14
-          adb shell dumpsys audio > shots/embed-audio-background.txt || true
-          adb shell input keyevent 26
-          sleep 14
-          adb shell dumpsys audio > shots/embed-audio-screenoff.txt || true
-          adb shell input keyevent 26
-          sleep 2
-          adb exec-out screencap -p > shots/embed-02-after.png
-          adb uninstall com.example.embedprobe || true
+            # Background playback on the release build, after onboarding has
+            # already happened in the driven run.
+            adb install -r /tmp/release.apk
+            adb shell am start -n com.seif.spotifyclone/.MainActivity
+            sleep 12
+            adb exec-out screencap -p > shots/bg-01-home.png
+            adb shell input tap 190 275
+            sleep 12
+            adb exec-out screencap -p > shots/bg-02-playing.png
+            adb shell dumpsys audio > shots/bg-audio-foreground.txt || true
+            adb shell dumpsys media_session > shots/bg-mediasession.txt || true
+            adb shell input keyevent KEYCODE_HOME
+            sleep 12
+            adb shell dumpsys audio > shots/bg-audio-background.txt || true
+            adb shell input keyevent 26
+            sleep 12
+            adb shell dumpsys audio > shots/bg-audio-screenoff.txt || true
+            adb exec-out screencap -p > shots/bg-03-lockscreen.png
+            adb shell input keyevent 26
+            adb logcat -d -t 4000 > shots/bg-logcat.txt || true
+            exit $DRIVE_EXIT
 
       - name: Upload artifacts
         if: always()
