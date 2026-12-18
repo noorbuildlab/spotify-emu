@@ -116,6 +116,32 @@ jobs:
             cat shots/ytmusic-rungs.txt || true
             exit $DRIVE_EXIT
 
+      - name: YouTube embed probe
+        if: always()
+        run: |
+          set -x
+          flutter create --platforms=android --project-name embedprobe --org com.example probe
+          cp embedprobe/lib/main.dart probe/lib/main.dart
+          cp embedprobe/pubspec.yaml probe/pubspec.yaml
+          ( cd probe && flutter pub get && flutter build apk --release )
+          adb install -r probe/build/app/outputs/flutter-apk/app-release.apk
+          adb shell am start -n com.example.embedprobe/.MainActivity
+          sleep 20
+          adb exec-out screencap -p > shots/embed-01-playing.png
+          adb shell dumpsys audio > shots/embed-audio-foreground.txt || true
+          adb shell dumpsys media_session > shots/embed-mediasession.txt || true
+          adb logcat -d -t 3000 | grep -iE 'chromium|WebView|MediaPlayer|AudioTrack|ExoPlayer|yt' > shots/embed-logcat.txt || true
+          adb shell input keyevent KEYCODE_HOME
+          sleep 14
+          adb shell dumpsys audio > shots/embed-audio-background.txt || true
+          adb shell input keyevent 26
+          sleep 14
+          adb shell dumpsys audio > shots/embed-audio-screenoff.txt || true
+          adb shell input keyevent 26
+          sleep 2
+          adb exec-out screencap -p > shots/embed-02-after.png
+          adb uninstall com.example.embedprobe || true
+
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4
