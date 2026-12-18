@@ -125,10 +125,14 @@ class _EmbedProbeState extends State<EmbedProbe> {
       body: SafeArea(
         child: Column(
           children: <Widget>[
+            // The engine only: one pixel, invisible, still playing.
             SizedBox(
-              height: 260,
-              width: double.infinity,
-              child: WebViewWidget(controller: _controller),
+              height: 1,
+              width: 1,
+              child: Opacity(
+                opacity: 0.0,
+                child: WebViewWidget(controller: _controller),
+              ),
             ),
             Container(
               width: double.infinity,
