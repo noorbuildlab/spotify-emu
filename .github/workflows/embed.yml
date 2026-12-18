@@ -1,0 +1,73 @@
+name: Embed probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  embed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout harness
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+          cache: true
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none -camera-front none
+          script: |
+            set -x
+            mkdir -p shots
+            flutter create --platforms=android --project-name embedprobe --org com.example probe
+            cp embedprobe/lib/main.dart probe/lib/main.dart
+            cp embedprobe/pubspec.yaml probe/pubspec.yaml
+            ( cd probe && flutter pub get && flutter build apk --release )
+            adb install -r probe/build/app/outputs/flutter-apk/app-release.apk
+            adb shell am start -n com.example.embedprobe/.MainActivity
+            sleep 22
+            adb exec-out screencap -p > shots/embed-01-playing.png
+            adb shell dumpsys audio > shots/embed-audio-foreground.txt || true
+            adb shell dumpsys media_session > shots/embed-mediasession.txt || true
+            adb logcat -d -t 3000 > shots/embed-logcat-full.txt || true
+            adb shell input keyevent KEYCODE_HOME
+            sleep 15
+            adb shell dumpsys audio > shots/embed-audio-background.txt || true
+            adb shell input keyevent 26
+            sleep 15
+            adb shell dumpsys audio > shots/embed-audio-screenoff.txt || true
+            adb shell input keyevent 26
+            sleep 3
+            adb exec-out screencap -p > shots/embed-02-after.png
+            adb shell am force-stop com.example.embedprobe || true
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: embed-artifacts
+          path: shots
+          if-no-files-found: warn
