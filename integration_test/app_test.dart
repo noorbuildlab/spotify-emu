@@ -29,8 +29,10 @@ void main() {
   AppScope scopeOf(WidgetTester tester) =>
       AppScope.of(tester.element(find.byType(Scaffold).first));
 
-  /// Taps a row and waits for either audio or a stated refusal.
-  Future<String> attemptPlay(WidgetTester tester, AppScope scope) async {
+  /// Taps a row and waits for either audio or a stated refusal. A refusal is
+  /// captured in the same frame it appears, so the words can be read back.
+  Future<String> attemptPlay(
+      WidgetTester tester, AppScope scope, String shotName) async {
     await tester.tap(find.byType(TrackTile).first);
     for (int i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 500));
@@ -38,9 +40,11 @@ void main() {
           scope.player.position > const Duration(seconds: 1)) {
         return 'played';
       }
-      if (scope.player.error != null ||
-          find.textContaining('refused').evaluate().isNotEmpty ||
-          find.textContaining('cannot be played').evaluate().isNotEmpty) {
+      final bool stated = find.textContaining('مش قادر').evaluate().isNotEmpty ||
+          scope.player.error != null;
+      if (stated) {
+        debugPrint('E2E $shotName refusal=${scope.player.error}');
+        await binding.takeScreenshot('$shotName-refusal');
         return 'refused';
       }
     }
@@ -75,7 +79,7 @@ void main() {
     final AppScope scope = scopeOf(tester);
 
     // First attempt: his music.
-    final String firstOutcome = await attemptPlay(tester, scope);
+    final String firstOutcome = await attemptPlay(tester, scope, '04-first');
     debugPrint('E2E first_attempt=$firstOutcome');
     await binding.takeScreenshot('04-play-attempt');
 
@@ -90,7 +94,8 @@ void main() {
       // And the player path itself, on a video a CI network usually serves.
       await tester.enterText(find.byType(TextField).first, 'never gonna give you up');
       await wait(tester, 8);
-      final String controlOutcome = await attemptPlay(tester, scope);
+      final String controlOutcome =
+          await attemptPlay(tester, scope, '06-control');
       debugPrint('E2E control_attempt=$controlOutcome');
       await binding.takeScreenshot('06-control-attempt');
       if (controlOutcome == 'played') {
@@ -115,15 +120,21 @@ void main() {
     // The library and playlists do not depend on the network.
     final Track? current = scope.player.current;
     if (current != null) {
+      await tester.tap(find.byType(MiniPlayer));
+      await wait(tester, 2);
+      await binding.takeScreenshot('07-now-playing');
       await tester.tap(find.byIcon(Icons.favorite_border).first);
       await wait(tester, 2);
       expect(scope.library.isLiked(current.id), isTrue,
           reason: 'the like did not save');
+      await binding.takeScreenshot('08-liked');
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+      await wait(tester, 2);
     }
 
     await tester.tap(find.text('Your Library').last);
     await wait(tester, 2);
-    await binding.takeScreenshot('08-library');
+    await binding.takeScreenshot('09-library');
     expect(find.text('Liked Songs'), findsWidgets);
 
     await tester.tap(find.byIcon(Icons.add).first);
@@ -132,12 +143,11 @@ void main() {
     await wait(tester, 1);
     await tester.tap(find.text('Create'));
     await wait(tester, 3);
-    await binding.takeScreenshot('09-user-playlist');
+    await binding.takeScreenshot('10-user-playlist');
     expect(scope.library.playlists.length, 1);
 
-    // The queue screen, which needs a current track but not audio.
     await tester.tap(find.byIcon(Icons.arrow_back).first);
     await wait(tester, 2);
-    await binding.takeScreenshot('10-back-to-library');
+    await binding.takeScreenshot('11-back-to-library');
   });
 }
