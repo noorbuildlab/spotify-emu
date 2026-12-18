@@ -46,8 +46,12 @@ jobs:
             mkdir -p shots
 
             # ---- 1. the published release APK, exactly what Seif installs ----
-            curl -sL -o /tmp/release.apk https://github.com/noorapp50-sudo/spotify-clone/releases/download/v1.0.2/spotify-clone.apk
+            curl -s -o /tmp/latest.json https://api.github.com/repos/noorapp50-sudo/spotify-clone/releases/latest
+            cat /tmp/latest.json | python3 -c "import json,sys; d=json.load(sys.stdin); print('RELEASE_TAG', d['tag_name']); print('RELEASE_SHA', d['target_commitish']); print('ASSET', d['assets'][0]['browser_download_url'], d['assets'][0]['size'])" | tee shots/release.txt
+            APK_URL=$(python3 -c "import json;print(json.load(open('/tmp/latest.json'))['assets'][0]['browser_download_url'])")
+            curl -sL -o /tmp/release.apk "$APK_URL"
             ls -l /tmp/release.apk
+            sha256sum /tmp/release.apk | tee -a shots/release.txt
             adb install -r /tmp/release.apk
             adb shell am start -n com.seif.spotifyclone/.MainActivity
             sleep 14
