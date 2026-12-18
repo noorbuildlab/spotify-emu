@@ -90,11 +90,9 @@ void main() {
     await tester.tap(find.byType(IdMiniPlayer));
     await wait(tester, 3);
     await binding.takeScreenshot('06-player');
-    if (find.byIcon(Icons.close).evaluate().isNotEmpty) {
-      await tester.tap(find.byIcon(Icons.close).first);
-    } else {
-      await tester.pageBack();
-    }
+    // The player closes with the identity's own chevron, so pop the route
+    // directly instead of hunting for a platform back button.
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await wait(tester, 2);
 
     // The library.
