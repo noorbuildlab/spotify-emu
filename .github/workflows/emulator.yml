@@ -9,7 +9,7 @@ on:
 
 env:
   APP_REPO: noorapp50-sudo/spotify-clone
-  APP_SHA: 5bc5ecb4865ec4866f643ed42bf3ccfb9466f5e9
+  APP_SHA: c991fe9cc284b7491f7851d5bc348dca4a0d1249
 
 jobs:
   emulator:
@@ -88,7 +88,12 @@ jobs:
             adb shell input tap 190 275
             sleep 14
             adb exec-out screencap -p > shots/rel-03-playing.png
+            # Proof that audio is really rendering, not just a screen that says so.
+            adb shell dumpsys audio > shots/rel-audio.txt || true
             adb shell dumpsys media_session > shots/rel-mediasession.txt
+            adb logcat -d -t 3000 | grep -iE '\[audio\]|ExoPlayer|AudioTrack|sndcdn|deezer|itunes' > shots/rel-audio-log.txt || true
+            sleep 8
+            adb exec-out screencap -p > shots/rel-04-playing-later.png
             adb shell input keyevent KEYCODE_HOME
             sleep 10
             adb shell dumpsys notification --noredact > shots/rel-notifications.txt

@@ -1,5 +1,8 @@
 import 'package:cassette_ui/cassette_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:spotifyclone/data/audio_sources.dart';
+import 'package:spotifyclone/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:spotifyclone/app_scope.dart';
@@ -46,6 +49,58 @@ void main() {
     }
     return 'silent';
   }
+
+  /// Ten catalogue songs, resolved and actually played for four seconds each.
+  /// A source that answers but never renders audio shows up as pos=0.
+  testWidgets('ten songs resolve to audio that plays',
+      (WidgetTester tester) async {
+    final List<List<String>> songs = <List<String>>[
+      <String>['Tamally Maak', 'Amr Diab'],
+      <String>['Nour El Ein', 'Amr Diab'],
+      <String>['Blank Space', 'Taylor Swift'],
+      <String>['Shape of You', 'Ed Sheeran'],
+      <String>['Yellow', 'Coldplay'],
+      <String>['Hello', 'Adele'],
+      <String>['Blinding Lights', 'The Weeknd'],
+      <String>['Li Beirut', 'Fairuz'],
+      <String>['Bum Bum', 'Mohamed Ramadan'],
+      <String>['Believe', 'Cher'],
+    ];
+    final AudioResolver resolver = AudioResolver();
+    int playable = 0;
+    for (int i = 0; i < songs.length; i++) {
+      final Track track = Track(
+        id: 900000 + i,
+        title: songs[i][0],
+        durationMs: 0,
+        artistName: songs[i][1],
+      );
+      final AudioPlayer player = AudioPlayer();
+      try {
+        final ResolvedAudio audio = await resolver.resolve(track);
+        if (audio.isHls) {
+          await player.setAudioSource(HlsAudioSource(Uri.parse(audio.url)));
+        } else {
+          await player.setUrl(audio.url);
+        }
+        await player.play();
+        await Future<void>.delayed(const Duration(seconds: 4));
+        final Duration pos = player.position;
+        final bool advanced = pos > const Duration(milliseconds: 500);
+        if (advanced) playable++;
+        debugPrint('E2E play ${i + 1} ${track.title} source=${audio.source} '
+            'pos=${pos.inMilliseconds} playing=${player.playing} '
+            'ok=$advanced');
+      } catch (error) {
+        debugPrint('E2E play ${i + 1} ${track.title} FAILED $error');
+      } finally {
+        await player.dispose();
+      }
+    }
+    debugPrint('E2E playable=$playable/${songs.length}');
+    expect(playable, greaterThanOrEqualTo(8),
+        reason: 'fewer than eight of ten songs produced audio');
+  });
 
   testWidgets('cold start, arabic search, play attempt, library',
       (WidgetTester tester) async {
