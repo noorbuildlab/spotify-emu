@@ -5,9 +5,9 @@ import 'package:integration_test/integration_test.dart';
 import 'package:spotifyclone/app_scope.dart';
 import 'package:spotifyclone/main.dart' as app;
 
-/// Drives the «كاسيت» app on an emulator: cold start, an Arabic search, a real
-/// row played through the hidden YouTube embed, long enough that a preview
-/// could not pass for the whole song, then the sleep timer stopping it.
+/// Drives the «كاسيت» app at the phone's own size: cold start, an Arabic
+/// search, a real row played through the hidden YouTube embed past 0:35, the
+/// sleep timer stopping it, then every screen.
 void main() {
   final IntegrationTestWidgetsFlutterBinding binding =
       IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -22,7 +22,7 @@ void main() {
   AppScope scopeOf(WidgetTester tester) =>
       AppScope.of(tester.element(find.byType(Scaffold).first));
 
-  testWidgets('embed playback, past 0:35, then the sleep timer stops it',
+  testWidgets('playback past 0:35, sleep timer, and every screen',
       (WidgetTester tester) async {
     await app.main();
     await wait(tester, 4);
@@ -62,8 +62,7 @@ void main() {
     final int position = scope.player.position.inSeconds;
     debugPrint('E2E position=${position}s playing=${scope.player.isPlaying}');
     await binding.takeScreenshot('04-playing-past-35s');
-    expect(position, greaterThan(30),
-        reason: 'playback did not pass 0:35');
+    expect(position, greaterThan(30), reason: 'playback did not pass 0:35');
 
     // The sleep timer has to stop real audio.
     scope.player.setSleepTimer(const Duration(seconds: 20));
@@ -73,5 +72,53 @@ void main() {
     await binding.takeScreenshot('05-after-sleep-timer');
     expect(scope.player.isPlaying, isFalse,
         reason: 'the sleep timer did not stop playback');
+
+    // The player screen.
+    await tester.tap(find.byType(IdMiniPlayer));
+    await wait(tester, 3);
+    await binding.takeScreenshot('06-player');
+    await tester.tap(find.byKey(const ValueKey('cassette-queue')));
+    await wait(tester, 2);
+    await binding.takeScreenshot('07-queue');
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await wait(tester, 1);
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await wait(tester, 2);
+
+    // The library.
+    await tester.tap(find.text('مكتبتي').last);
+    await wait(tester, 3);
+    await binding.takeScreenshot('08-library');
+    expect(find.text('أغاني معجبة'), findsWidgets);
+    expect(find.text('إذاعات'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('cassette-settings')));
+    await wait(tester, 2);
+    expect(find.text('الإعدادات'), findsOneWidget);
+    await binding.takeScreenshot('09-settings');
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await wait(tester, 2);
+
+    await tester.ensureVisible(find.text('الإحصاءات'));
+    await tester.tap(find.text('الإحصاءات'));
+    await wait(tester, 2);
+    await binding.takeScreenshot('10-stats');
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await wait(tester, 2);
+
+    await tester.tap(find.text('أغاني معجبة').first);
+    await wait(tester, 2);
+    await binding.takeScreenshot('11-liked');
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await wait(tester, 2);
+
+    await tester.tap(find.byKey(const ValueKey('cassette-create-playlist')));
+    await wait(tester, 2);
+    await tester.enterText(find.byType(TextField).last, 'قائمة التجربة');
+    await tester.tap(find.text('تم').last);
+    await wait(tester, 2);
+    await tester.tap(find.text('قائمة التجربة').first);
+    await wait(tester, 2);
+    await binding.takeScreenshot('12-user-playlist');
   });
 }

@@ -66,6 +66,11 @@ jobs:
           script: |
             set -x
             mkdir -p shots
+            # Seif's phone: 720x1600 at about 320 dpi, so the app sees 360x800 dp.
+            adb shell wm size 720x1600
+            adb shell wm density 320
+            sleep 3
+            adb exec-out screencap -p > shots/00-viewport.png
 
             # The binary is built here, from the pinned source.
             ( cd app && flutter pub get && flutter build apk --release )
