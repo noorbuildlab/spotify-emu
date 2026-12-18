@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../text_dir.dart';
 import '../theme.dart';
 
 /// Square (or round) cover art with a quiet placeholder while it loads.
@@ -339,6 +340,7 @@ class MediaCard extends StatelessWidget {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
+              textDirection: dirOf(title),
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
             ),
             if (subtitle != null) ...<Widget>[
@@ -347,6 +349,7 @@ class MediaCard extends StatelessWidget {
                 subtitle!,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
+                textDirection: dirOf(subtitle!),
                 style: const TextStyle(fontSize: 12, color: AppColors.muted, height: 1.3),
               ),
             ],

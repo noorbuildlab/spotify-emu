@@ -152,21 +152,16 @@ class _TopBar extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
-                const Text(
-                  'PLAYING FROM',
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    letterSpacing: 1.1,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.muted,
-                  ),
-                ),
-                const SizedBox(height: 2),
                 Text(
-                  contextLabel.isEmpty ? 'Your queue' : contextLabel,
+                  contextLabel.isEmpty ? 'قائمة التشغيل' : contextLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.muted,
+                  ),
                 ),
               ],
             ),

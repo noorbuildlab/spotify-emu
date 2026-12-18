@@ -55,6 +55,13 @@ class SpotifyCloneApp extends StatelessWidget {
         title: 'Spotify',
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),
+        // The catalogue and the person using it are Arabic-first, so the whole
+        // layout runs right to left: rows mirror, the overflow menu sits on the
+        // leading edge, and the transport reads right to left.
+        builder: (BuildContext context, Widget? child) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: child ?? const SizedBox.shrink(),
+        ),
         home: const SplashScreen(),
       ),
     );

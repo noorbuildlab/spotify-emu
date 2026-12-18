@@ -30,6 +30,10 @@ class QueueScreen extends StatelessWidget {
           final PlayerController player = scope.player;
           final List<Track> queue = player.queue;
           final Track? current = player.current;
+          final List<int> upcoming = <int>[
+            for (int i = 0; i < queue.length; i++)
+              if (i != player.currentIndex) i,
+          ];
           if (queue.isEmpty) {
             return const EmptyView(
               icon: Icons.queue_music,
@@ -46,17 +50,21 @@ class QueueScreen extends StatelessWidget {
                 TrackRowCompact(track: current, isCurrent: true),
                 const Divider(color: AppColors.divider, height: 24),
               ],
-              const SectionHeader(
-                  title: 'Next up', padding: EdgeInsets.fromLTRB(16, 4, 16, 4)),
-              ...List<Widget>.generate(queue.length, (int i) {
-                final Track track = queue[i];
-                return TrackRowCompact(
-                  track: track,
-                  isCurrent: i == player.currentIndex,
-                  onTap: () => player.jumpTo(i),
-                  onMore: () => _remove(context, player, i),
-                );
-              }),
+              if (upcoming.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Text('Nothing queued after this track.',
+                      style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                )
+              else ...<Widget>[
+                const SectionHeader(
+                    title: 'Next up', padding: EdgeInsets.fromLTRB(16, 4, 16, 4)),
+                ...upcoming.map((int i) => TrackRowCompact(
+                      track: queue[i],
+                      onTap: () => player.jumpTo(i),
+                      onMore: () => _remove(context, player, i),
+                    )),
+              ],
             ],
           );
         },

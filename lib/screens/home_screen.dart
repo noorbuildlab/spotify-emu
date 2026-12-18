@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_scope.dart';
 import '../data/soundcloud_api.dart';
 import '../models.dart';
+import '../text_dir.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/sheets.dart';
@@ -230,6 +231,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         track.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
+                        textDirection: dirOf(track.title),
                         style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                       ),
                     ),

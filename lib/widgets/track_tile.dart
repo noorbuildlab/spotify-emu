@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models.dart';
+import '../text_dir.dart';
 import '../theme.dart';
 import 'common.dart';
 
@@ -61,6 +62,7 @@ class TrackTile extends StatelessWidget {
                     track.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    textDirection: dirOf(track.title),
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
@@ -79,6 +81,7 @@ class TrackTile extends StatelessWidget {
                           track.artistName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
+                          textDirection: dirOf(track.artistName),
                           style: const TextStyle(fontSize: 13, color: AppColors.muted),
                         ),
                       ),
@@ -140,6 +143,7 @@ class TrackRowCompact extends StatelessWidget {
                     track.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    textDirection: dirOf(track.title),
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
@@ -151,6 +155,7 @@ class TrackRowCompact extends StatelessWidget {
                     track.artistName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    textDirection: dirOf(track.artistName),
                     style: const TextStyle(fontSize: 12, color: AppColors.muted),
                   ),
                 ],
