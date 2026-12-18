@@ -80,7 +80,8 @@ void main() {
     // First attempt: his music.
     final String firstOutcome = await attemptPlay(tester, scope);
     debugPrint('E2E first_attempt=$firstOutcome');
-    await tester.pump(const Duration(milliseconds: 300));
+    // Straight to the capture: the snackbar lives two seconds, and the grab
+    // itself costs about one on this emulator.
     await binding.takeScreenshot('04-play-attempt');
 
     // A refusal must leave the app usable: search again, same query.
