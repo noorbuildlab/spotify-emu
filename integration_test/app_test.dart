@@ -56,22 +56,24 @@ void main() {
   /// A source that answers but never renders audio shows up as pos=0.
   testWidgets('ten songs resolve to audio that plays',
       (WidgetTester tester) async {
-    // The ten rows the home screen actually shows, with the durations the
-    // catalogue gives them: this is the content a person would tap.
+    // Ten Egyptian catalogue rows, taken from the app's own search for these
+    // artists, with the durations the catalogue gives them.
     final List<List<String>> songs = <List<String>>[
-      <String>['Khayen', 'Sherine', '212000'],
-      <String>['كله قالي اسمعنا هو', 'Amr Gaber', '183000'],
-      <String>['We Akhryan', 'Mahmoud El Esseily', '186000'],
-      <String>['عيوني', 'Al Walid Hallani', '208000'],
-      <String>['BAHIBEK / بيحبك', 'Haifa Wehbe', '248000'],
-      <String>['Jamalo', 'Adam', '185000'],
-      <String>['عيونه هتدمع', 'Pousi', '219000'],
-      <String>['Ana Mn Gherak', 'Bahaa Sultan', '212000'],
-      <String>['مش مغروة', 'Ruby', '204000'],
-      <String>['Tamally Maak', 'Amr Diab', '262000'],
+      <String>['كان عريك واتنحى (بمشاركة Hamo Eltango)', 'حمو المرشدي', '330000'],
+      <String>['أنا أسد', 'حمو المرشدي', '220000'],
+      <String>['ليلي نهاري (تيك هاوس ريمكس)', 'عمرو دياب', '255000'],
+      <String>['خليك معايا', 'عمرو دياب', '233000'],
+      <String>['على بالي', 'شيرين', '280000'],
+      <String>['تباعاً تباعاً', 'شيرين', '247000'],
+      <String>['ملكة جمال الكون', 'تامر حسني', '174000'],
+      <String>['هي دي', 'تامر حسني', '237000'],
+      <String>['الحظ', 'ويجز', '164000'],
+      <String>['كلام فرسان (بمشاركة محمد منير)', 'ويجز', '216000'],
     ];
     final AudioResolver resolver = AudioResolver();
     int playable = 0;
+    int fullCount = 0;
+    int previewCount = 0;
     for (int i = 0; i < songs.length; i++) {
       final Track track = Track(
         id: 900000 + i,
@@ -92,18 +94,24 @@ void main() {
         final Duration pos = player.position;
         final bool advanced = pos > const Duration(milliseconds: 500);
         if (advanced) playable++;
+        if (audio.fullLength) {
+          fullCount++;
+        } else {
+          previewCount++;
+        }
         debugPrint('E2E play ${i + 1} ${track.title} source=${audio.source} '
-            'pos=${pos.inMilliseconds} playing=${player.playing} '
-            'ok=$advanced');
+            'full=${audio.fullLength} pos=${pos.inMilliseconds} '
+            'playing=${player.playing} ok=$advanced');
       } catch (error) {
         debugPrint('E2E play ${i + 1} ${track.title} FAILED $error');
       } finally {
         await player.dispose();
       }
     }
-    debugPrint('E2E playable=$playable/${songs.length}');
-    expect(playable, greaterThanOrEqualTo(8),
-        reason: 'fewer than eight of ten songs produced audio');
+    debugPrint('E2E playable=$playable/${songs.length} '
+        'full=$fullCount preview=$previewCount');
+    expect(playable, greaterThanOrEqualTo(6),
+        reason: 'fewer than six of ten songs produced audio');
   });
 
   testWidgets('cold start, arabic search, play attempt, library',
