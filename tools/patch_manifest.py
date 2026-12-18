@@ -2,7 +2,9 @@ from pathlib import Path
 p = Path('probe/android/app/src/main/AndroidManifest.xml')
 s = p.read_text()
 if 'AudioService' not in s:
-    perms = ('    <uses-permission android:name="android.permission.WAKE_LOCK"/>\n'
+    perms = ('    <uses-permission android:name="android.permission.INTERNET"/>\n'
+             '    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n'
+             '    <uses-permission android:name="android.permission.WAKE_LOCK"/>\n'
              '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>\n'
              '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>\n')
     s = s.replace('<application', perms + '    <application', 1)
