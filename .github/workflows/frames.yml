@@ -85,8 +85,8 @@ jobs:
             sleep 15
             adb exec-out screencap -p > shots/06-player-31s.png
             adb shell dumpsys audio > shots/audio-31s.txt || true
-            adb shell am start -W -n com.seif.spotifyclone/.MainActivity || true
-            sleep 4
+            adb shell input keyevent 4
+            sleep 3
             adb shell input tap 270 1520
             sleep 4
             adb exec-out screencap -p > shots/07-library.png
