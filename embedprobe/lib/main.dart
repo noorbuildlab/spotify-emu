@@ -66,12 +66,12 @@ class _EmbedProbeState extends State<EmbedProbe> {
   String _page(String id) {
     const String rick = 'dQw4w9WgXcQ';
     final String ar = id;
-    String frame(String vid, String key, bool drive) {
+    String frame(String vid, String key, bool drive, [String host = 'www.youtube.com']) {
       final String q = drive
           ? '?autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin=https%3A%2F%2Fcassette.app'
           : '?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin=https%3A%2F%2Fcassette.app';
       return '<div class=row><div class=lab>' + key + '</div>'
-          '<iframe id="' + key + '" src="https://www.youtube.com/embed/' + vid + q + '" '
+          '<iframe id="' + key + '" src="https://' + host + '/embed/' + vid + q + '" '
           'allow="autoplay; encrypted-media" allowfullscreen></iframe></div>';
     }
     return '''
@@ -82,8 +82,10 @@ class _EmbedProbeState extends State<EmbedProbe> {
 iframe{border:0;width:200px;height:112px}
 .lab{position:absolute;left:205px;top:4px;font-size:11px}
 </style></head><body>
-''' + frame(rick, 'A-rick-plain', false) + frame(ar, 'B-ar-plain', false) +
-        frame(ar, 'C-ar-driven', true) + '''
+''' + frame(rick, 'A-rick-plain', false) +
+        frame(ar, 'B-ar-plain', false) +
+        frame(ar, 'D-music-plain', false, 'music.youtube.com') +
+        frame(ar, 'E-music-driven', true, 'music.youtube.com') + '''
 <script>
 function hook(key, drive) {
   var f = document.getElementById(key);
@@ -108,7 +110,8 @@ function hook(key, drive) {
 }
 hook('A-rick-plain', false);
 hook('B-ar-plain', false);
-hook('C-ar-driven', true);
+hook('D-music-plain', false);
+hook('E-music-driven', true);
 </script>
 </body></html>
 ''';
@@ -136,7 +139,7 @@ var kick = setInterval(function () {
           children: <Widget>[
             // The engine: hidden, one pixel, never paused by us.
             SizedBox(
-              height: 500,
+              height: 620,
               width: 320,
               child: Opacity(
                 opacity: 0.0,
