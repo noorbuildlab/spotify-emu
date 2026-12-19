@@ -66,6 +66,8 @@ jobs:
             # Search tab, then a track that is playable here.
             adb shell input tap 360 1516
             sleep 3
+            adb shell input tap 360 128
+            sleep 2
             adb shell input text "Rick%sAstley"
             sleep 9
             adb exec-out screencap -p > shots/04-search.png
