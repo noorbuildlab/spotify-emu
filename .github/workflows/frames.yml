@@ -50,6 +50,7 @@ jobs:
             adb shell wm size 720x1600
             adb shell wm density 320
             adb install -r /tmp/frames.apk
+            adb logcat -c
             adb shell am start -W -n com.seif.spotifyclone/.MainActivity || true
             sleep 10
             adb exec-out screencap -p > shots/01-cold.png
@@ -62,6 +63,8 @@ jobs:
             adb shell input tap 360 875
             sleep 12
             adb exec-out screencap -p > shots/02-home.png
+            adb logcat -d > shots/logcat-home.txt || true
+            adb shell dumpsys activity activities | grep -i spotify > shots/activity-home.txt || true
             adb shell input tap 360 1516
             sleep 3
             adb shell input tap 360 128
@@ -74,6 +77,8 @@ jobs:
             adb exec-out screencap -p > shots/04-player-6s.png
             sleep 10
             adb exec-out screencap -p > shots/05-player-16s.png
+            adb logcat -d > shots/logcat-player.txt || true
+            adb shell dumpsys activity activities | grep -i spotify > shots/activity-player.txt || true
             adb shell dumpsys audio > shots/audio-16s.txt || true
             sleep 15
             adb exec-out screencap -p > shots/06-player-31s.png
