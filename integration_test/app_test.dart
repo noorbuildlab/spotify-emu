@@ -5,9 +5,10 @@ import 'package:integration_test/integration_test.dart';
 import 'package:spotifyclone/app_scope.dart';
 import 'package:spotifyclone/main.dart' as app;
 
-/// Drives «كاسيت» at the phone's own size. The hidden YouTube embed is checked
-/// with tracks that are certainly playable on this network (English ones), each
-/// past 0:30, then the sleep timer, then every screen.
+/// Drives «كاسيت» at the phone's own size. Playback is checked first, on
+/// tracks that are certainly playable on this network, and only then does the
+/// binding switch to image rendering for the screenshots: converting the
+/// surface changes how the platform web view is composited.
 void main() {
   final IntegrationTestWidgetsFlutterBinding binding =
       IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -43,21 +44,17 @@ void main() {
       (WidgetTester tester) async {
     await app.main();
     await wait(tester, 4);
-    await binding.convertFlutterSurfaceToImage();
-    await wait(tester, 1);
-    await binding.takeScreenshot('01-splash');
 
+    // First run asks for a name.
     await wait(tester, 3);
     expect(find.text('اسمك إيه؟'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'سيف');
     await wait(tester, 1);
     await tester.tap(find.text('يلا بينا'));
     await wait(tester, 12);
-    await binding.takeScreenshot('02-home');
 
     // The real Arabic catalogue still has to search and list.
     await search(tester, 'حمو المرشدي');
-    await binding.takeScreenshot('03-search-results');
     expect(find.byType(IdTrackRow), findsWidgets,
         reason: 'the Arabic search returned no rows');
 
@@ -68,7 +65,6 @@ void main() {
     int position = await playAndWait(tester, scope);
     debugPrint('E2E track1 pos=${position}s playing=${scope.player.isPlaying} '
         'title="${scope.player.current?.title}"');
-    await binding.takeScreenshot('04-playing-past-35s');
     expect(position, greaterThan(30), reason: 'track one did not pass 0:31');
 
     // Track two.
@@ -76,7 +72,6 @@ void main() {
     position = await playAndWait(tester, scope);
     debugPrint('E2E track2 pos=${position}s playing=${scope.player.isPlaying} '
         'title="${scope.player.current?.title}"');
-    await binding.takeScreenshot('05-second-track');
     expect(position, greaterThan(30), reason: 'track two did not pass 0:31');
 
     // Track three.
@@ -84,7 +79,6 @@ void main() {
     position = await playAndWait(tester, scope);
     debugPrint('E2E track3 pos=${position}s playing=${scope.player.isPlaying} '
         'title="${scope.player.current?.title}"');
-    await binding.takeScreenshot('06-third-track');
     expect(position, greaterThan(30), reason: 'track three did not pass 0:31');
 
     // The sleep timer has to stop real audio.
@@ -92,11 +86,12 @@ void main() {
     await wait(tester, 30);
     debugPrint('E2E sleep stopped=${!scope.player.isPlaying} '
         'pos=${scope.player.position.inSeconds}s');
-    await binding.takeScreenshot('07-after-sleep-timer');
     expect(scope.player.isPlaying, isFalse,
         reason: 'the sleep timer did not stop playback');
 
-    // The player screen.
+    // Screenshots, now that playback has been proven.
+    await binding.convertFlutterSurfaceToImage();
+    await wait(tester, 1);
     await tester.tap(find.byType(IdMiniPlayer));
     await wait(tester, 3);
     await binding.takeScreenshot('08-player');
@@ -108,7 +103,13 @@ void main() {
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await wait(tester, 2);
 
-    // The library.
+    await tester.tap(find.text('الرئيسية').last);
+    await wait(tester, 3);
+    await binding.takeScreenshot('02-home');
+
+    await search(tester, 'حمو المرشدي');
+    await binding.takeScreenshot('03-search-results');
+
     await tester.tap(find.text('مكتبتي').last);
     await wait(tester, 3);
     await binding.takeScreenshot('10-library');
