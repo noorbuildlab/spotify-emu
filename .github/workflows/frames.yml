@@ -32,7 +32,7 @@ jobs:
           mkdir -p app shots
           curl -sL -o app.tgz "https://codeload.github.com/${APP_REPO}/tar.gz/${APP_SHA}"
           tar xzf app.tgz -C app --strip-components=1
-          cd app && flutter pub get && flutter build apk --release --target-platform android-arm64
+          cd app && flutter pub get && flutter build apk --release
           cp build/app/outputs/flutter-apk/app-release.apk /tmp/frames.apk
           sha256sum /tmp/frames.apk | tee "$GITHUB_WORKSPACE/shots/apk.txt"
           ls -l /tmp/frames.apk | tee -a "$GITHUB_WORKSPACE/shots/apk.txt"
