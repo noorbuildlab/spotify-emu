@@ -7,7 +7,7 @@ on:
 
 env:
   APP_REPO: noorapp50-sudo/spotify-clone
-  APP_SHA: ee9ac1c354762488b7971da3d3104ee53480fc28
+  APP_SHA: 56f95c0a6e91925a3ea5173e3f7a3211d286cfef
 
 jobs:
   emulator:
