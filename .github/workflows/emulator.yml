@@ -9,7 +9,7 @@ on:
 
 env:
   APP_REPO: noorapp50-sudo/spotify-clone
-  APP_SHA: 4ba7419a9909a6e8ce741a26603b71598b1cbc8e
+  APP_SHA: 7895dc2fe55859e7f3bd27e04834eb719241cff0
 
 jobs:
   emulator:
@@ -95,10 +95,27 @@ jobs:
             adb uninstall com.seif.spotifyclone || true
             adb install -r /tmp/release.apk
             adb shell am start -n com.seif.spotifyclone/.MainActivity
-            sleep 12
+            sleep 8
+            adb exec-out screencap -p > shots/bg-00-cold.png
+            # Allow notifications, then the first run name.
+            adb shell input tap 360 875
+            sleep 2
+            adb shell input tap 360 1252
+            sleep 1
+            adb shell input text "Seif"
+            sleep 1
+            adb shell input tap 360 1370
+            sleep 10
             adb exec-out screencap -p > shots/bg-01-home.png
-            adb shell input tap 190 275
-            sleep 12
+            # A track that is certainly playable here, so background audio is
+            # tested on sound and not on a region locked video.
+            adb shell input tap 360 1510
+            sleep 3
+            adb shell input text "Rick Astley"
+            sleep 9
+            adb exec-out screencap -p > shots/bg-01b-search.png
+            adb shell input tap 360 250
+            sleep 14
             adb exec-out screencap -p > shots/bg-02-playing.png
             adb shell dumpsys audio > shots/bg-audio-foreground.txt || true
             adb shell dumpsys media_session > shots/bg-mediasession.txt || true
