@@ -72,7 +72,7 @@ jobs:
             adb shell input text "Rick%sAstley"
             sleep 10
             adb exec-out screencap -p > shots/03-search.png
-            adb shell input tap 360 300
+            adb shell input tap 360 385
             sleep 6
             adb exec-out screencap -p > shots/04-player-6s.png
             sleep 10
