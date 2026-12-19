@@ -51,27 +51,31 @@ jobs:
             adb shell am start -n com.seif.spotifyclone/.MainActivity
             sleep 8
             adb exec-out screencap -p > shots/01-cold.png
-            adb shell input tap 360 875
-            sleep 2
-            adb shell input tap 360 1252
+            # Allow notifications.
+            adb shell input tap 360 855
+            sleep 3
+            # First run name, then the button.
+            adb shell input tap 360 750
             sleep 1
             adb shell input text "Seif"
             sleep 1
-            adb shell input tap 360 1370
-            sleep 10
-            adb exec-out screencap -p > shots/02-home.png
-            adb shell input tap 360 1510
+            adb exec-out screencap -p > shots/02-name.png
+            adb shell input tap 360 875
+            sleep 12
+            adb exec-out screencap -p > shots/03-home.png
+            # Search tab, then a track that is playable here.
+            adb shell input tap 360 1516
             sleep 3
-            adb shell input text "Rick Astley"
+            adb shell input text "Rick%sAstley"
             sleep 9
-            adb exec-out screencap -p > shots/03-search.png
+            adb exec-out screencap -p > shots/04-search.png
             adb shell input tap 360 250
             sleep 4
-            adb exec-out screencap -p > shots/04-after-4s.png
+            adb exec-out screencap -p > shots/05-after-4s.png
             sleep 4
-            adb exec-out screencap -p > shots/05-after-8s.png
+            adb exec-out screencap -p > shots/06-after-8s.png
             sleep 7
-            adb exec-out screencap -p > shots/06-after-15s.png
+            adb exec-out screencap -p > shots/07-after-15s.png
             adb shell dumpsys audio > shots/audio-15s.txt || true
             sleep 10
             adb exec-out screencap -p > shots/07-after-25s.png
