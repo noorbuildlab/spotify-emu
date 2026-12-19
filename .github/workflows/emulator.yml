@@ -9,7 +9,7 @@ on:
 
 env:
   APP_REPO: noorapp50-sudo/spotify-clone
-  APP_SHA: 7065cc1efa02cbf1846c8b5944ff43a5b65ade00
+  APP_SHA: 4c2275719d0f8e498b3c3ad8af97081c367e0aa5
 
 jobs:
   emulator:
@@ -73,7 +73,7 @@ jobs:
             adb exec-out screencap -p > shots/00-viewport.png
 
             # The binary is built here, from the pinned source.
-            ( cd app && flutter pub get && flutter build apk --release )
+            ( cd app && flutter pub get && flutter build apk --release --dart-define=EMBED_VISIBLE=true )
             cp app/build/app/outputs/flutter-apk/app-release.apk /tmp/release.apk
             sha256sum /tmp/release.apk | tee shots/release.txt
             echo "SOURCE_SHA ${APP_SHA}" | tee -a shots/release.txt
