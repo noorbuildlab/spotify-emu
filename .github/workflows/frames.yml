@@ -9,7 +9,7 @@ jobs:
     timeout-minutes: 30
     env:
       APP_REPO: noorapp50-sudo/spotify-clone
-      APP_SHA: ff39c854c100adaa7dfb709d53e7495cffe19c97
+      APP_SHA: b01b4861850aac74c1f640ab7679e6a85f86e78c
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
