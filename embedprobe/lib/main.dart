@@ -64,44 +64,56 @@ class _EmbedProbeState extends State<EmbedProbe> {
   String _status = 'loading';
 
   String _page(String id) {
-    final String src = 'https://www.youtube.com/embed/$id'
-        '?autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1'
-        '&origin=https%3A%2F%2Fcassette.app';
+    const String rick = 'dQw4w9WgXcQ';
+    final String ar = id;
+    String frame(String vid, String key, bool drive) {
+      final String q = drive
+          ? '?autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin=https%3A%2F%2Fcassette.app'
+          : '?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin=https%3A%2F%2Fcassette.app';
+      return '<div class=row><div class=lab>' + key + '</div>'
+          '<iframe id="' + key + '" src="https://www.youtube.com/embed/' + vid + q + '" '
+          'allow="autoplay; encrypted-media" allowfullscreen></iframe></div>';
+    }
     return '''
 <!doctype html><html><head>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<style>html,body{margin:0;background:#000;height:100%;overflow:hidden}
-iframe{border:0;width:100%;height:100%}</style>
-</head><body>
-<iframe id="f" src="$src" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+<style>html,body{margin:0;background:#111;color:#fff;font:10px monospace}
+.row{position:relative;height:150px;margin:2px 0}
+iframe{border:0;width:200px;height:112px}
+.lab{position:absolute;left:205px;top:4px;font-size:11px}
+</style></head><body>
+''' + frame(rick, 'A-rick-plain', false) + frame(ar, 'B-ar-plain', false) +
+        frame(ar, 'C-ar-driven', true) + '''
 <script>
-var f = document.getElementById('f');
-function send(o){ try { window.flutter_inappwebview.callHandler('yt', JSON.stringify(o)); } catch (e) {} }
-function post(o){ try { f.contentWindow.postMessage(JSON.stringify(o), '*'); } catch (e) {} }
-function cPlay(){ post({event:'command', func:'playVideo', args:''}); }
-function cPause(){ post({event:'command', func:'pauseVideo', args:''}); }
-function cStop(){ post({event:'command', func:'stopVideo', args:''}); }
-function cSeek(s){ post({event:'command', func:'seekTo', args:[s, true]}); }
-send({e:'log', m:'script ready'});
-var tries = 0, unmuted = false, seen = {};
-window.addEventListener('message', function (e) {
-  var d;
-  try { d = JSON.parse(e.data); } catch (err) { return; }
-  if (d.event && !seen[d.event]) { seen[d.event] = 1; console.log('yt event ' + d.event); }
-  if (d.event === 'onReady') { send({e:'ready'}); }
-  if (d.event === 'onStateChange') { send({e:'state', v: d.info}); }
-  if (d.event === 'infoDelivery' && d.info) {
-    if (d.info.currentTime !== undefined) { send({e:'time', t: d.info.currentTime, d: d.info.duration || 0}); }
-    if (d.info.playerState !== undefined) {
-      send({e:'state', v: d.info.playerState});
-      if (d.info.playerState === 1 && !unmuted) {
-        unmuted = true;
-        post({event:'command', func:'unMute', args:''});
-        post({event:'command', func:'setVolume', args:[100]});
-        console.log('unmuted');
-      }
-    }
+function hook(key, drive) {
+  var f = document.getElementById(key);
+  var tries = 0;
+  window.addEventListener('message', function (e) {
+    if (e.source !== f.contentWindow) return;
+    var d; try { d = JSON.parse(e.data); } catch (err) { return; }
+    if (d.event === 'onReady') console.log(key + ' ready');
+    if (d.event === 'onStateChange') console.log(key + ' state ' + d.info);
+    if (d.event === 'infoDelivery' && d.info && d.info.playerState !== undefined)
+      console.log(key + ' ps ' + d.info.playerState + ' t ' + d.info.currentTime);
+  });
+  if (!drive) return;
+  var kick = setInterval(function () {
+    if (tries++ > 20) { clearInterval(kick); return; }
+    try {
+      f.contentWindow.postMessage(JSON.stringify({event:'listening', id:1}), '*');
+      f.contentWindow.postMessage(JSON.stringify({event:'command', func:'playVideo', args:''}), '*');
+    } catch (err) {}
+    console.log(key + ' kick ' + tries);
+  }, 1500);
+}
+hook('A-rick-plain', false);
+hook('B-ar-plain', false);
+hook('C-ar-driven', true);
+</script>
+</body></html>
+''';
   }
+
 });
 post({event:'listening', id: 1});
 var kick = setInterval(function () {
@@ -124,7 +136,7 @@ var kick = setInterval(function () {
           children: <Widget>[
             // The engine: hidden, one pixel, never paused by us.
             SizedBox(
-              height: 420,
+              height: 500,
               width: 320,
               child: Opacity(
                 opacity: 0.0,
