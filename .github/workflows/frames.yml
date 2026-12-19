@@ -9,7 +9,7 @@ jobs:
     timeout-minutes: 30
     env:
       APP_REPO: noorapp50-sudo/spotify-clone
-      APP_SHA: c3261d460b1e5ab5e861f48cb7262f50e3dd3a33
+      APP_SHA: 606335dd9b8799c6989677644c4f7f74f759def1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -74,7 +74,7 @@ jobs:
             adb exec-out screencap -p > shots/03-search.png
             adb shell input keyevent 4
             sleep 2
-            adb shell input tap 360 500
+            adb shell input tap 360 815
             sleep 6
             adb exec-out screencap -p > shots/04-player-6s.png
             sleep 10
@@ -85,8 +85,8 @@ jobs:
             sleep 15
             adb exec-out screencap -p > shots/06-player-31s.png
             adb shell dumpsys audio > shots/audio-31s.txt || true
-            adb shell input keyevent 4
-            sleep 3
+            adb shell am start -W -n com.seif.spotifyclone/.MainActivity || true
+            sleep 4
             adb shell input tap 270 1520
             sleep 4
             adb exec-out screencap -p > shots/07-library.png
