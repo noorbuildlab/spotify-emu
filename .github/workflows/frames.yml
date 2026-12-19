@@ -67,12 +67,12 @@ jobs:
             adb shell dumpsys activity activities | grep -i spotify > shots/activity-home.txt || true
             adb shell input tap 360 1516
             sleep 3
-            adb shell input tap 360 128
+            adb shell input tap 360 175
             sleep 2
             adb shell input text "Rick%sAstley"
             sleep 10
             adb exec-out screencap -p > shots/03-search.png
-            adb shell input tap 360 250
+            adb shell input tap 360 300
             sleep 6
             adb exec-out screencap -p > shots/04-player-6s.png
             sleep 10
