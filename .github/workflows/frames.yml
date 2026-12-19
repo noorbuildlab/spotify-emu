@@ -9,7 +9,7 @@ jobs:
     timeout-minutes: 30
     env:
       APP_REPO: noorapp50-sudo/spotify-clone
-      APP_SHA: 710512aa16f7305dae9f545edc952a149af11c18
+      APP_SHA: 1d3a69162e2057081fdf5d605c741ea64b0abae4
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -49,6 +49,7 @@ jobs:
           script: |
             adb shell wm size 720x1600
             adb shell wm density 320
+            adb shell cmd uimode night yes
             adb install -r /tmp/frames.apk
             adb logcat -c
             adb shell am start -W -n com.seif.spotifyclone/.MainActivity || true
