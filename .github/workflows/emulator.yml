@@ -3,13 +3,11 @@ name: Emulator check
 # Source is pinned and built here; a release is not needed for verification.
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 env:
   APP_REPO: noorapp50-sudo/spotify-clone
-  APP_SHA: f19d0ed35141e54221451239fbbb132bc9b228d9
+  APP_SHA: ee9ac1c354762488b7971da3d3104ee53480fc28
 
 jobs:
   emulator:

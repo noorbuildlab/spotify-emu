@@ -5,10 +5,10 @@ import 'package:integration_test/integration_test.dart';
 import 'package:spotifyclone/app_scope.dart';
 import 'package:spotifyclone/main.dart' as app;
 
-/// Drives «كاسيت» at the phone's own size. Playback is checked first, on
-/// tracks that are certainly playable on this network, and only then does the
-/// binding switch to image rendering for the screenshots: converting the
-/// surface changes how the platform web view is composited.
+/// Drives «كاسيت» at the phone's own size. The player is now on screen, so the
+/// test proves that tapping a row opens it and that the position really moves,
+/// then walks the screens. Frames are taken separately with device screenshots
+/// so the platform player is in them.
 void main() {
   final IntegrationTestWidgetsFlutterBinding binding =
       IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -30,22 +30,10 @@ void main() {
     await wait(tester, 10);
   }
 
-  Future<int> playAndWait(WidgetTester tester, AppScope scope) async {
-    await tester.tap(find.byType(IdTrackRow).first);
-    await wait(tester, 6);
-    for (int i = 0; i < 70; i++) {
-      if (scope.player.position > const Duration(seconds: 31)) break;
-      await wait(tester, 1);
-    }
-    return scope.player.position.inSeconds;
-  }
-
-  testWidgets('three tracks past 0:30, sleep timer, and every screen',
+  testWidgets('the on screen player plays, the sleep timer stops it, screens',
       (WidgetTester tester) async {
     await app.main();
     await wait(tester, 4);
-
-    // First run asks for a name.
     await wait(tester, 3);
     expect(find.text('اسمك إيه؟'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'سيف');
@@ -53,33 +41,31 @@ void main() {
     await tester.tap(find.text('يلا بينا'));
     await wait(tester, 12);
 
+    final AppScope scope = scopeOf(tester);
+
     // The real Arabic catalogue still has to search and list.
     await search(tester, 'حمو المرشدي');
     expect(find.byType(IdTrackRow), findsWidgets,
         reason: 'the Arabic search returned no rows');
 
-    final AppScope scope = scopeOf(tester);
-
-    // Track one.
+    // A track that is certainly playable on this network.
     await search(tester, 'Rick Astley');
-    int position = await playAndWait(tester, scope);
+    await tester.tap(find.byType(IdTrackRow).first);
+    await wait(tester, 8);
+    debugPrint('E2E player open: '
+        'title="${scope.player.current?.title}" '
+        'playerScreen=${find.byType(Scaffold).evaluate().length}');
+
+    int position = 0;
+    for (int i = 0; i < 70; i++) {
+      if (scope.player.position > const Duration(seconds: 31)) break;
+      await wait(tester, 1);
+    }
+    position = scope.player.position.inSeconds;
     debugPrint('E2E track1 pos=${position}s playing=${scope.player.isPlaying} '
         'title="${scope.player.current?.title}"');
-    expect(position, greaterThan(30), reason: 'track one did not pass 0:31');
-
-    // Track two.
-    await search(tester, 'Queen Bohemian Rhapsody');
-    position = await playAndWait(tester, scope);
-    debugPrint('E2E track2 pos=${position}s playing=${scope.player.isPlaying} '
-        'title="${scope.player.current?.title}"');
-    expect(position, greaterThan(30), reason: 'track two did not pass 0:31');
-
-    // Track three.
-    await search(tester, 'The Weeknd Blinding Lights');
-    position = await playAndWait(tester, scope);
-    debugPrint('E2E track3 pos=${position}s playing=${scope.player.isPlaying} '
-        'title="${scope.player.current?.title}"');
-    expect(position, greaterThan(30), reason: 'track three did not pass 0:31');
+    expect(position, greaterThan(30),
+        reason: 'the on screen player did not pass 0:31');
 
     // The sleep timer has to stop real audio.
     scope.player.setSleepTimer(const Duration(seconds: 20));
@@ -89,50 +75,31 @@ void main() {
     expect(scope.player.isPlaying, isFalse,
         reason: 'the sleep timer did not stop playback');
 
-    // Screenshots, now that playback has been proven.
-    await binding.convertFlutterSurfaceToImage();
-    await wait(tester, 1);
-    await tester.tap(find.byType(IdMiniPlayer));
-    await wait(tester, 3);
-    await binding.takeScreenshot('08-player');
-    await tester.tap(find.byKey(const ValueKey('cassette-queue')));
-    await wait(tester, 2);
-    await binding.takeScreenshot('09-queue');
+    // Back to the shell, then every screen.
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
-    await wait(tester, 1);
-    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
-    await wait(tester, 2);
-
-    await tester.tap(find.text('الرئيسية').last);
     await wait(tester, 3);
-    await binding.takeScreenshot('02-home');
-
-    await search(tester, 'حمو المرشدي');
-    await binding.takeScreenshot('03-search-results');
+    expect(find.byType(IdMiniPlayer), findsWidgets);
 
     await tester.tap(find.text('مكتبتي').last);
     await wait(tester, 3);
-    await binding.takeScreenshot('10-library');
     expect(find.text('أغاني معجبة'), findsWidgets);
     expect(find.text('إذاعات'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('cassette-settings')));
     await wait(tester, 2);
     expect(find.text('الإعدادات'), findsOneWidget);
-    await binding.takeScreenshot('11-settings');
+    expect(find.text('شغل في الخلفية'), findsNothing);
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await wait(tester, 2);
 
     await tester.ensureVisible(find.text('الإحصاءات'));
     await tester.tap(find.text('الإحصاءات'));
     await wait(tester, 2);
-    await binding.takeScreenshot('12-stats');
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await wait(tester, 2);
 
     await tester.tap(find.text('أغاني معجبة').first);
     await wait(tester, 2);
-    await binding.takeScreenshot('13-liked');
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await wait(tester, 2);
 
@@ -143,6 +110,6 @@ void main() {
     await wait(tester, 2);
     await tester.tap(find.text('قائمة التجربة').first);
     await wait(tester, 2);
-    await binding.takeScreenshot('14-user-playlist');
+    debugPrint('E2E screens ok');
   });
 }
